@@ -1,3 +1,4 @@
+import {clanPlayerFinishes} from './clan-player-finishes.mjs';
 import {rankedMembers} from './ranked-members.mjs';
 import {crownRankings} from './crown-rankings.mjs';
 import {currentRace} from './current-race.mjs';
@@ -26,6 +27,7 @@ const handleContent=contentHandler(storage);
 const getFamilyStats=familyStats(storage,api,()=>!!process.env.CLASH_API_KEY);
 const getCurrentRace=currentRace(path=>api(path,true),()=>!!process.env.CLASH_API_KEY);
 const getPlayerStatistics=playerStatistics(storage,path=>api(path,true),()=>!!process.env.CLASH_API_KEY);
+const getClanPlayerFinishes=clanPlayerFinishes(storage,getPlayerStatistics.members);
 const getRankedMembers=rankedMembers(storage,path=>api(path,true),getPlayerStatistics.members);
 const getCrownRankings=crownRankings(storage,getPlayerStatistics.members,{battleLog:tag=>api('players/'+encodeURIComponent(tag)+'/battlelog',true)});
 const warBusy=new Set(),warPlacementCache=new Map(),warPlacementRequests=new Map();
@@ -57,7 +59,7 @@ export const server=http.createServer(async(req,res)=>{
  const warStorage=clanStorage(storage,clanTag);
  const warHistory=()=>warStorage.read('history',[]),warRoster=()=>warStorage.read('members',null),warAbsences=()=>warStorage.read('absences',{});
  const warApi=path=>api('clans/%23'+clanTag+'/'+path,true);
- if(['/api/ranked-members','/clan-ranglisten','/api/crown-rankings','/api/statistics-members','/api/statistics-player'].includes(requestUrl.pathname))req.url=requestUrl.pathname;
+ if(['/api/clan-player-finishes','/api/ranked-members','/clan-ranglisten','/api/crown-rankings','/api/statistics-members','/api/statistics-player'].includes(requestUrl.pathname))req.url=requestUrl.pathname;
  const tournamentPath=['/liga','/liga.html','/finals','/finals.html','/api/leagues','/api/finals'].includes(requestUrl.pathname);
  const selectedTournament=tournamentPath?(requestUrl.searchParams.get('tournament')||'current'):'current';
  if(tournamentPath){if(!/^(current|[a-f0-9-]{36})$/.test(selectedTournament))return send(400,{error:'Ungültige Turnierauswahl'});req.url=requestUrl.pathname;}
@@ -110,6 +112,7 @@ export const server=http.createServer(async(req,res)=>{
   const tag=requestUrl.searchParams.get('clan')||'22QJG0',player=requestUrl.searchParams.get('player');
   try{return send(200,req.url==='/api/statistics-members'?await getPlayerStatistics.members(tag):await getPlayerStatistics.player(tag,player));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}
  }
+ if(req.method==='GET'&&req.url==='/api/clan-player-finishes'){try{return send(200,await getClanPlayerFinishes(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/ranked-members'){try{return send(200,await getRankedMembers(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/crown-rankings'){try{return send(200,await getCrownRankings(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/family-stats')return send(200,await getFamilyStats());
