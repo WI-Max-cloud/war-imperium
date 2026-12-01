@@ -112,7 +112,7 @@ export const server=http.createServer(async(req,res)=>{
   const tag=requestUrl.searchParams.get('clan')||'22QJG0',player=requestUrl.searchParams.get('player');
   try{return send(200,req.url==='/api/statistics-members'?await getPlayerStatistics.members(tag):await getPlayerStatistics.player(tag,player));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}
  }
- if(req.method==='GET'&&req.url==='/api/clan-player-finishes'){try{return send(200,await getClanPlayerFinishes(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
+ if(req.method==='GET'&&req.url==='/api/clan-player-finishes'){try{return send(200,await getClanPlayerFinishes(requestUrl.searchParams.get('clan')||'22QJG0',{retryFailed:requestUrl.searchParams.get('retry')==='failed'}));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/ranked-members'){try{return send(200,await getRankedMembers(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/crown-rankings'){try{return send(200,await getCrownRankings(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/family-stats')return send(200,await getFamilyStats());
