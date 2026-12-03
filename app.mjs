@@ -174,8 +174,9 @@ function mountCurrentRace(tag){
  let loading=false;
  async function load(){if(loading)return;loading=true;refresh.disabled=true;status.textContent='Laufendes Flussrennen wird geladen …';try{
   const r=await fetch('/api/current-race?clan='+encodeURIComponent(tag)),d=await r.json();if(!r.ok)throw Error(d.error||'Live-Daten konnten nicht geladen werden.');body.replaceChildren();
-  title.textContent=d.name+' · Aktuelles Flussrennen';status.textContent=(d.week?'Woche '+d.week+' · ':'')+(d.warDay?'Kampftag'+(d.day?' '+d.day:''):'Trainingsphase / kein Kampftag')+' · Stand '+new Date(d.updatedAt).toLocaleString('de-DE');
+  title.textContent=d.name+' · Aktuelles Flussrennen';status.textContent=(d.week?'Woche '+d.week+' · ':'')+(d.colosseum?'Kolosseum · ':'')+(d.warDay?'Kampftag'+(d.day?' '+d.day:''):'Trainingsphase / kein Kampftag')+' · Stand '+new Date(d.updatedAt).toLocaleString('de-DE');
   body.append(el('h3','Rangliste nach hochgerechneten Punkten'));
+  if(d.colosseum)body.append(el('p','Kolosseumswochenpunkte und Wochenschnitt · Hochrechnung bis zum Ende des heutigen Kampftags.'));
   const board=el('div',undefined,'live-race-table-wrap'),table=el('table',undefined,'live-race-table'),thead=el('thead'),header=el('tr');
   for(const text of ['Clan','Aktuelle Punkte','Offene Clan Angriffe','Punkteschnitt','Hochgerechnete Punkte']){const th=el('th',text);th.scope='col';header.append(th);}thead.append(header);table.append(thead);
   const tbody=el('tbody'),clans=[...d.clans].sort((a,b)=>(b.projected??-1)-(a.projected??-1)||a.tag.localeCompare(b.tag));
