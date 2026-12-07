@@ -39,22 +39,25 @@ function standingsJpgPages(league,createdAt,tournamentName,leagueCount){
 function jpgPages(league,createdAt,tournamentName,options={type:"open"}){
  const names=new Map(league.players.map(p=>[p.id,p.name]));
  const matches=(league.matches??[]).filter(m=>options.type==='rounds'?m.round>=options.from&&m.round<=options.to:m.homeScore==null||m.awayScore==null).sort((a,b)=>a.round-b.round);
- const pages=[];for(let i=0;i<matches.length;i+=10)pages.push(matches.slice(i,i+10));
+ const pages=[];if(options.type==='rounds'){if(matches.length)pages.push(matches);}else for(let i=0;i<matches.length;i+=10)pages.push(matches.slice(i,i+10));
  return pages.map((page,index)=>()=>{
-  const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=420+page.length*146;const ctx=canvas.getContext('2d');
-  const bg=ctx.createLinearGradient(0,0,1200,canvas.height);bg.addColorStop(0,'#03172d');bg.addColorStop(1,'#020912');ctx.fillStyle=bg;ctx.fillRect(0,0,1200,canvas.height);
-  ctx.fillStyle='#f52d4a';ctx.fillRect(48,42,1104,6);ctx.fillStyle='#74ddff';ctx.fillRect(48,canvas.height-46,1104,2);
+  // Keep selected matchdays in one image; use columns for large selections.
+  const columns=options.type==='rounds'&&page.length>42?Math.max(2,Math.ceil(Math.sqrt(page.length*146/1140))):1,rows=Math.ceil(page.length/columns);
+  const width=60+1140*columns,height=420+rows*146,scale=Math.min(1,8192/width,8192/height,Math.sqrt(16000000/(width*height)));
+  const canvas=document.createElement('canvas');canvas.width=Math.floor(width*scale);canvas.height=Math.floor(height*scale);const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
+  const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#03172d');bg.addColorStop(1,'#020912');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
+  ctx.fillStyle='#f52d4a';ctx.fillRect(48,42,width-96,6);ctx.fillStyle='#74ddff';ctx.fillRect(48,height-46,width-96,2);
   ctx.fillStyle='#94c4df';ctx.font='bold 18px Arial';ctx.fillText('WAR IMPERIUM  /  '+(tournamentName||'LIGA & FINALS'),60,95,1080);
   ctx.fillStyle='#fff';ctx.font='italic bold 62px Arial';ctx.fillText(options.type==='rounds'?'SPIELTAGE':'OFFENE SPIELE',58,170);ctx.fillStyle='#ff425d';ctx.font='bold 36px Arial';ctx.fillText(league.name,60,225);
   ctx.fillStyle='#bdd0e4';ctx.font='22px Arial';ctx.fillText(options.type==='rounds'?`Spieltag ${options.from} bis ${options.to} · ${matches.length} Begegnungen`:`${matches.length} offene Begegnungen · Jeder gegen jeden`,60,272);
-  ctx.strokeStyle='#2b526e';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(60,300);ctx.lineTo(1140,300);ctx.stroke();
+  ctx.strokeStyle='#2b526e';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(60,300);ctx.lineTo(width-60,300);ctx.stroke();
   function player(text,x,y){let lines,size;for(size=26;size>=14;size--){ctx.font=`bold ${size}px Arial`;lines=[''];for(const word of (text??'Unbekannter Spieler').split(/\s+/)){let last=lines.length-1;const combined=lines[last]?lines[last]+' '+word:word;if(ctx.measureText(combined).width<=430)lines[last]=combined;else if(ctx.measureText(word).width<=430)lines.push(word);else{if(lines[last])lines.push('');for(const char of Array.from(word)){last=lines.length-1;if(ctx.measureText(lines[last]+char).width>430)lines.push(char);else lines[last]+=char;}}}if(lines.length<=3)break;}ctx.fillStyle='#f3f7fc';lines.forEach((line,n)=>ctx.fillText(line,x,y+n*(size+5)));}
-  page.forEach((match,i)=>{const top=326+i*146;ctx.fillStyle=i%2?'#0b2238':'#071b30';ctx.fillRect(60,top,1080,132);ctx.fillStyle='#f3314c';ctx.fillRect(60,top,4,132);ctx.strokeStyle='#21465e';ctx.strokeRect(60,top,1080,132);
+  page.forEach((match,i)=>{ctx.save();ctx.translate(Math.floor(i/rows)*1140,0);const top=326+(i%rows)*146;ctx.fillStyle=i%2?'#0b2238':'#071b30';ctx.fillRect(60,top,1080,132);ctx.fillStyle='#f3314c';ctx.fillRect(60,top,4,132);ctx.strokeStyle='#21465e';ctx.strokeRect(60,top,1080,132);
    ctx.fillStyle='#82d8f3';ctx.font='bold 16px Arial';ctx.fillText(`SPIELTAG ${match.round}`,84,top+28);ctx.fillStyle='#91a8bd';ctx.font='16px Arial';ctx.fillText(match.homeScore==null||match.awayScore==null?'NOCH OFFEN':'ERGEBNIS',1000,top+28);
    player(names.get(match.home),84,top+64);player(names.get(match.away),668,top+64);
-   ctx.fillStyle='#fa3b55';ctx.font='italic bold 25px Arial';ctx.fillText(match.homeScore==null||match.awayScore==null?'VS':`${match.homeScore}:${match.awayScore}`,581,top+82);
+   ctx.fillStyle='#fa3b55';ctx.font='italic bold 25px Arial';ctx.fillText(match.homeScore==null||match.awayScore==null?'VS':`${match.homeScore}:${match.awayScore}`,581,top+82);ctx.restore();
   });
-  ctx.fillStyle='#a1b7cc';ctx.font='17px Arial';ctx.fillText('Stand: '+createdAt.toLocaleString('de-DE'),60,canvas.height-79);ctx.textAlign='right';ctx.fillText(`SEITE ${index+1} / ${pages.length}`,1140,canvas.height-79);ctx.textAlign='left';
+  ctx.fillStyle='#a1b7cc';ctx.font='17px Arial';ctx.fillText('Stand: '+createdAt.toLocaleString('de-DE'),60,height-79);ctx.textAlign='right';ctx.fillText(`SEITE ${index+1} / ${pages.length}`,width-60,height-79);ctx.textAlign='left';
   return canvas;
  });
 }
