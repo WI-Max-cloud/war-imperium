@@ -1,3 +1,4 @@
+import {translationService} from './translation.mjs';
 import {clanPlayerFinishes} from './clan-player-finishes.mjs';
 import {rankedMembers} from './ranked-members.mjs';
 import {crownRankings} from './crown-rankings.mjs';
@@ -24,6 +25,8 @@ const root=new URL('./',import.meta.url), data=new URL('./data/',root);
 const storage=createStorage({directory:data});
 if(process.env.RENDER==='true'&&(!process.env.APP_PASSWORD||process.env.APP_PASSWORD.length<16))throw Error('Für Render ein APP_PASSWORD mit mindestens 16 Zeichen setzen.');
 const handleContent=contentHandler(storage);
+const translateEnglish=translationService(storage);
+const translationRequests=new Map();
 const getFamilyStats=familyStats(storage,api,()=>!!process.env.CLASH_API_KEY);
 const getCurrentRace=currentRace(path=>api(path,true),()=>!!process.env.CLASH_API_KEY);
 const getPlayerStatistics=playerStatistics(storage,path=>api(path,true),()=>!!process.env.CLASH_API_KEY);
@@ -79,6 +82,17 @@ export const server=http.createServer(async(req,res)=>{
   const loginRole=accessRole(candidate);
   if(!['admin','player','vice'].includes(loginRole)||(input.admin===true&&loginRole!=='admin')){attempts.count++;loginAttempts.set(key,attempts);return send(401,{error:'Benutzername oder Passwort nicht korrekt.'});}
   loginAttempts.delete(key);res.setHeader('Set-Cookie',sessionCookie(issueSession(loginRole),process.env.RENDER==='true'));return send(200,{role:loginRole});
+ }
+ if(req.method==='POST'&&req.url==='/api/translate'){
+  if(!sameOrigin(req)||req.headers['x-war-imperium']!=='local')return send(403,{error:'Request not allowed.'});
+  const key=String(req.headers['x-forwarded-for']||req.socket?.remoteAddress||'local').slice(0,256),now=Date.now();
+  for(const [id,value] of translationRequests)if(value.until<=now)translationRequests.delete(id);
+  const recent=translationRequests.get(key)||{count:0,until:now+60000};
+  if(recent.count>=30||translationRequests.size>2000)return send(429,{error:'Too many translation requests. Please try again later.'});
+  recent.count++;translationRequests.set(key,recent);
+  let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>100000)return send(413,{error:'Translation request is too large.'});}
+  let input;try{input=JSON.parse(body);}catch{return send(400,{error:'Invalid translation request.'});}
+  try{return send(200,{translations:await translateEnglish(input?.texts)});}catch(e){return send(e.status||502,{error:e.status?e.message:'Translation is temporarily unavailable.'});}
  }
  if(req.method==='GET'&&req.url==='/api/session')return send(200,{role,canScore:canScore(role),playerUser:process.env.PLAYER_USER||'Spieler',adminUser:process.env.APP_USER||'admin'});
  const tournamentWrite=req.method==='POST'&&['/api/leagues','/api/finals'].includes(req.url);
@@ -237,7 +251,7 @@ export const server=http.createServer(async(req,res)=>{
    return send(200,{imported:incoming.length,total:merged.size});
   }finally{warBusy.delete(clanTag);}
  }
- const files={'/grouped-navigation.mjs':'grouped-navigation.mjs','/grand-duel-1.webp':'grand-duel-1.webp','/grand-duel-2.webp':'grand-duel-2.webp','/grand-duel-3.webp':'grand-duel-3.webp','/grand-duel-4.webp':'grand-duel-4.webp','/grand-duel-5.webp':'grand-duel-5.webp','/ranked-members-ui.mjs':'ranked-members-ui.mjs','/clan-ranglisten':'clan-ranglisten.html','/clan-rankings-ui.mjs':'clan-rankings-ui.mjs','/current-race-ui.mjs':'current-race-ui.mjs','/spielerstatistiken':'spielerstatistiken.html','/spielerstatistiken.html':'spielerstatistiken.html','/player-stats-ui.mjs':'player-stats-ui.mjs','/tournament-config.mjs':'tournament-config.mjs','/finals-builder.mjs':'finals-builder.mjs','/turniere':'turniere.html','/turniere.html':'turniere.html','/tournaments-ui.mjs':'tournaments-ui.mjs','/tournament-context.mjs':'tournament-context.mjs','/menu-login.mjs':'menu-login.mjs','/navigation-update.css':'navigation-update.css','/content-ui.mjs':'content-ui.mjs','/content.css':'content.css','/membership.mjs':'membership.mjs','/news':'news.html','/news.html':'news.html','/clans':'clans.html','/clans.html':'clans.html','/clan':'clans.html','/clan.html':'clans.html','/galerie':'galerie.html','/galerie.html':'galerie.html','/admin-auth.mjs':'admin-auth.mjs','/':'home.html','/index.html':'home.html','/home.css':'home.css','/home.mjs':'home.mjs','/clan-portraits.png':'clan-portraits.png','/home-hero.png':'home-hero.png','/crest.svg':'crest.svg','/clankrieg':'index.html','/clankrieg/':'index.html','/site-auth.mjs':'site-auth.mjs','/site-auth.css':'site-auth.css','/liga':'liga.html','/finals':'finals.html','/finals.html':'finals.html','/finals.mjs':'finals.mjs','/liga.html':'liga.html','/liga.mjs':'liga.mjs','/liga.css':'liga.css','/league-core.mjs':'league-core.mjs','/finals-core.mjs':'finals-core.mjs','/app.mjs':'app.mjs','/core.mjs':'core.mjs','/membership.mjs':'membership.mjs','/export.mjs':'export.mjs','/responsive.mjs':'responsive.mjs','/style.css':'style.css'};
+ const files={'/language.mjs':'language.mjs','/language-core.mjs':'language-core.mjs','/grouped-navigation.mjs':'grouped-navigation.mjs','/grand-duel-1.webp':'grand-duel-1.webp','/grand-duel-2.webp':'grand-duel-2.webp','/grand-duel-3.webp':'grand-duel-3.webp','/grand-duel-4.webp':'grand-duel-4.webp','/grand-duel-5.webp':'grand-duel-5.webp','/ranked-members-ui.mjs':'ranked-members-ui.mjs','/clan-ranglisten':'clan-ranglisten.html','/clan-rankings-ui.mjs':'clan-rankings-ui.mjs','/current-race-ui.mjs':'current-race-ui.mjs','/spielerstatistiken':'spielerstatistiken.html','/spielerstatistiken.html':'spielerstatistiken.html','/player-stats-ui.mjs':'player-stats-ui.mjs','/tournament-config.mjs':'tournament-config.mjs','/finals-builder.mjs':'finals-builder.mjs','/turniere':'turniere.html','/turniere.html':'turniere.html','/tournaments-ui.mjs':'tournaments-ui.mjs','/tournament-context.mjs':'tournament-context.mjs','/menu-login.mjs':'menu-login.mjs','/navigation-update.css':'navigation-update.css','/content-ui.mjs':'content-ui.mjs','/content.css':'content.css','/membership.mjs':'membership.mjs','/news':'news.html','/news.html':'news.html','/clans':'clans.html','/clans.html':'clans.html','/clan':'clans.html','/clan.html':'clans.html','/galerie':'galerie.html','/galerie.html':'galerie.html','/admin-auth.mjs':'admin-auth.mjs','/':'home.html','/index.html':'home.html','/home.css':'home.css','/home.mjs':'home.mjs','/clan-portraits.png':'clan-portraits.png','/home-hero.png':'home-hero.png','/crest.svg':'crest.svg','/clankrieg':'index.html','/clankrieg/':'index.html','/site-auth.mjs':'site-auth.mjs','/site-auth.css':'site-auth.css','/liga':'liga.html','/finals':'finals.html','/finals.html':'finals.html','/finals.mjs':'finals.mjs','/liga.html':'liga.html','/liga.mjs':'liga.mjs','/liga.css':'liga.css','/league-core.mjs':'league-core.mjs','/finals-core.mjs':'finals-core.mjs','/app.mjs':'app.mjs','/core.mjs':'core.mjs','/membership.mjs':'membership.mjs','/export.mjs':'export.mjs','/responsive.mjs':'responsive.mjs','/style.css':'style.css'};
  if(req.method!=='GET'||!files[req.url])return send(404,{error:'Nicht gefunden'});
  res.writeHead(200,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Type':req.url.endsWith('.webp')?'image/webp':req.url.endsWith('.png')?'image/png':req.url.endsWith('.svg')?'image/svg+xml':req.url.endsWith('.mjs')?'text/javascript':req.url.endsWith('.css')?'text/css':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; img-src 'self' blob: https://api-assets.clashroyale.com; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"});
  res.end(await readFile(new URL(files[req.url],root)));

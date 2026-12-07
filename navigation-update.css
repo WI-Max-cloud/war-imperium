@@ -87,3 +87,11 @@ button,.game-button{border-radius:3px}button:first-child,.actions>button:first-c
 @media print{.wi-menu-header{display:none!important}}
 
 .wi-nav-cta{display:block!important;width:100%;margin-top:auto;padding:9px 5px;border:1px solid #ec526c;border-radius:4px;color:#fff;font-size:12px;font-style:normal;text-transform:uppercase;line-height:1.3}.wi-competition .wi-nav-link>span:first-of-type{margin-bottom:20px}@media(max-width:900px){.wi-nav-cta{display:none!important}.wi-competition .wi-nav-link>span:first-of-type{margin-bottom:0}}
+
+/* The language selector is shared by every page and stays inside the mobile menu. */
+.wi-language{display:flex;align-items:center;gap:.35rem;flex-shrink:0;color:#d9f3ff;font-size:.85rem;margin:0}
+.wi-menu-header .wi-language select{width:auto;min-width:100px;max-width:145px;margin:0;padding:.6rem .5rem;background:#081d2d;color:#eef8ff;border:1px solid #4797bc;border-radius:5px;font:inherit;cursor:pointer}
+.wi-language-notice{margin:1rem auto;padding:.8rem 1rem;max-width:1200px;background:#172636;border:1px solid #d6ae5a;color:#ffe1a0;font-size:.9rem;overflow-wrap:anywhere}
+.wi-language-notice[hidden]{display:none}
+@media(min-width:901px){.wi-menu-header .brand{min-width:0}.wi-menu-header .brand strong{font-size:clamp(1.05rem,2.1vw,2rem)}.wi-menu-header .wi-grouped-nav{gap:clamp(.3rem,1vw,1.3rem)}}
+@media(max-width:900px){.wi-menu-header .wi-language{padding:.75rem;justify-content:space-between;width:100%;box-sizing:border-box}.wi-menu-header .wi-language select{max-width:none;min-width:160px}}

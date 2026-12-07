@@ -1,3 +1,4 @@
+import './language.mjs';
 import './grouped-navigation.mjs';
 const triggers=[...document.querySelectorAll('.menu-login')];
 const dialog=document.createElement('dialog');dialog.className='auth-dialog';dialog.setAttribute('aria-labelledby','menu-login-title');dialog.innerHTML='<h2 id="menu-login-title">Login</h2><p>Melde dich mit deinem Admin-, Vize- oder Spieler-Zugang an.</p><form><label>Benutzername<input name="username" autocomplete="username" required></label><label>Passwort<input name="password" type="password" autocomplete="current-password" required></label><p class="auth-error" role="alert"></p><div class="auth-dialog-actions"><button type="submit">Einloggen</button><button type="button" data-cancel>Abbrechen</button></div></form>';
