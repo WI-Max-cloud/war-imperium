@@ -1,3 +1,4 @@
+import {warAverageRecording,recordingAuthorized} from './war-average-recording.mjs';
 import {translationService} from './translation.mjs';
 import {clanPlayerFinishes} from './clan-player-finishes.mjs';
 import {rankedMembers} from './ranked-members.mjs';
@@ -29,6 +30,7 @@ const translateEnglish=translationService(storage);
 const translationRequests=new Map();
 const getFamilyStats=familyStats(storage,api,()=>!!process.env.CLASH_API_KEY);
 const getCurrentRace=currentRace(path=>api(path,true),()=>!!process.env.CLASH_API_KEY);
+const warAverage=warAverageRecording(storage,getCurrentRace);
 const getPlayerStatistics=playerStatistics(storage,path=>api(path,true),()=>!!process.env.CLASH_API_KEY);
 const getClanPlayerFinishes=clanPlayerFinishes(storage,getPlayerStatistics.members);
 const getRankedMembers=rankedMembers(storage,path=>api(path,true),getPlayerStatistics.members);
@@ -56,7 +58,7 @@ export const server=http.createServer(async(req,res)=>{
  const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
  try{
  const requestUrl=new URL(req.url,'http://localhost');
- const warPath=['/clankrieg','/clankrieg/','/api/current-race','/api/history','/api/sync','/api/placements','/api/absence'].includes(requestUrl.pathname);
+ const warPath=['/clankrieg','/clankrieg/','/api/current-race','/api/war-average-history','/api/history','/api/sync','/api/placements','/api/absence'].includes(requestUrl.pathname);
  const clanTag=warPath?(requestUrl.searchParams.get('clan')||'22QJG0'):'22QJG0';
  if(warPath){if(!warClan(clanTag))return send(400,{error:'Ungültige Clanauswahl'});req.url=requestUrl.pathname;}
  const warStorage=clanStorage(storage,clanTag);
@@ -66,6 +68,10 @@ export const server=http.createServer(async(req,res)=>{
  const tournamentPath=['/liga','/liga.html','/finals','/finals.html','/api/leagues','/api/finals'].includes(requestUrl.pathname);
  const selectedTournament=tournamentPath?(requestUrl.searchParams.get('tournament')||'current'):'current';
  if(tournamentPath){if(!/^(current|[a-f0-9-]{36})$/.test(selectedTournament))return send(400,{error:'Ungültige Turnierauswahl'});req.url=requestUrl.pathname;}
+ if(req.method==='POST'&&requestUrl.pathname==='/api/war-average-capture'){
+  if(!recordingAuthorized(req.headers.authorization,process.env.WAR_RECORDING_TOKEN))return send(403,{error:'Not allowed'});
+  const result=await warAverage.capture();return send(result.status==='partial'?503:200,result);
+ }
  if(req.method==='GET'&&req.url==='/health')return send(200,{status:'ok'});
  const role=sessionRole(req.headers.cookie)||(!process.env.APP_PASSWORD?accessRole(undefined):null)||'guest';
  if(req.method==='POST'&&['/api/login','/api/logout'].includes(req.url)){
@@ -102,6 +108,7 @@ export const server=http.createServer(async(req,res)=>{
   if(!['/clankrieg','/clankrieg/'].includes(req.url))return send(404,{error:'Nicht gefunden'});
   res.writeHead(302,{'Location':'/#admin-login','Cache-Control':'no-store'});res.end();return;
  }
+ if(req.method==='GET'&&req.url==='/api/war-average-history')return send(200,await warAverage.read(clanTag));
  if(req.method==='GET'&&req.url==='/api/current-race')return send(200,await getCurrentRace(clanTag));
  if(req.url==='/api/tournaments'&&req.method==='GET')return send(200,{role,...await storage.read('tournaments',defaultTournaments())});
  if(req.url==='/api/tournaments'&&req.method==='POST'){
@@ -251,10 +258,10 @@ export const server=http.createServer(async(req,res)=>{
    return send(200,{imported:incoming.length,total:merged.size});
   }finally{warBusy.delete(clanTag);}
  }
- const files={'/language.mjs':'language.mjs','/language-core.mjs':'language-core.mjs','/grouped-navigation.mjs':'grouped-navigation.mjs','/grand-duel-1.webp':'grand-duel-1.webp','/grand-duel-2.webp':'grand-duel-2.webp','/grand-duel-3.webp':'grand-duel-3.webp','/grand-duel-4.webp':'grand-duel-4.webp','/grand-duel-5.webp':'grand-duel-5.webp','/ranked-members-ui.mjs':'ranked-members-ui.mjs','/clan-ranglisten':'clan-ranglisten.html','/clan-rankings-ui.mjs':'clan-rankings-ui.mjs','/current-race-ui.mjs':'current-race-ui.mjs','/spielerstatistiken':'spielerstatistiken.html','/spielerstatistiken.html':'spielerstatistiken.html','/player-stats-ui.mjs':'player-stats-ui.mjs','/tournament-config.mjs':'tournament-config.mjs','/finals-builder.mjs':'finals-builder.mjs','/turniere':'turniere.html','/turniere.html':'turniere.html','/tournaments-ui.mjs':'tournaments-ui.mjs','/tournament-context.mjs':'tournament-context.mjs','/menu-login.mjs':'menu-login.mjs','/navigation-update.css':'navigation-update.css','/content-ui.mjs':'content-ui.mjs','/content.css':'content.css','/membership.mjs':'membership.mjs','/news':'news.html','/news.html':'news.html','/clans':'clans.html','/clans.html':'clans.html','/clan':'clans.html','/clan.html':'clans.html','/galerie':'galerie.html','/galerie.html':'galerie.html','/admin-auth.mjs':'admin-auth.mjs','/':'home.html','/index.html':'home.html','/home.css':'home.css','/home.mjs':'home.mjs','/clan-portraits.png':'clan-portraits.png','/home-hero.png':'home-hero.png','/crest.svg':'crest.svg','/clankrieg':'index.html','/clankrieg/':'index.html','/site-auth.mjs':'site-auth.mjs','/site-auth.css':'site-auth.css','/liga':'liga.html','/finals':'finals.html','/finals.html':'finals.html','/finals.mjs':'finals.mjs','/liga.html':'liga.html','/liga.mjs':'liga.mjs','/liga.css':'liga.css','/league-core.mjs':'league-core.mjs','/finals-core.mjs':'finals-core.mjs','/app.mjs':'app.mjs','/core.mjs':'core.mjs','/membership.mjs':'membership.mjs','/export.mjs':'export.mjs','/responsive.mjs':'responsive.mjs','/style.css':'style.css'};
+ const files={'/war-average-chart.mjs':'war-average-chart.mjs','/language.mjs':'language.mjs','/language-core.mjs':'language-core.mjs','/grouped-navigation.mjs':'grouped-navigation.mjs','/grand-duel-1.webp':'grand-duel-1.webp','/grand-duel-2.webp':'grand-duel-2.webp','/grand-duel-3.webp':'grand-duel-3.webp','/grand-duel-4.webp':'grand-duel-4.webp','/grand-duel-5.webp':'grand-duel-5.webp','/ranked-members-ui.mjs':'ranked-members-ui.mjs','/clan-ranglisten':'clan-ranglisten.html','/clan-rankings-ui.mjs':'clan-rankings-ui.mjs','/current-race-ui.mjs':'current-race-ui.mjs','/spielerstatistiken':'spielerstatistiken.html','/spielerstatistiken.html':'spielerstatistiken.html','/player-stats-ui.mjs':'player-stats-ui.mjs','/tournament-config.mjs':'tournament-config.mjs','/finals-builder.mjs':'finals-builder.mjs','/turniere':'turniere.html','/turniere.html':'turniere.html','/tournaments-ui.mjs':'tournaments-ui.mjs','/tournament-context.mjs':'tournament-context.mjs','/menu-login.mjs':'menu-login.mjs','/navigation-update.css':'navigation-update.css','/content-ui.mjs':'content-ui.mjs','/content.css':'content.css','/membership.mjs':'membership.mjs','/news':'news.html','/news.html':'news.html','/clans':'clans.html','/clans.html':'clans.html','/clan':'clans.html','/clan.html':'clans.html','/galerie':'galerie.html','/galerie.html':'galerie.html','/admin-auth.mjs':'admin-auth.mjs','/':'home.html','/index.html':'home.html','/home.css':'home.css','/home.mjs':'home.mjs','/clan-portraits.png':'clan-portraits.png','/home-hero.png':'home-hero.png','/crest.svg':'crest.svg','/clankrieg':'index.html','/clankrieg/':'index.html','/site-auth.mjs':'site-auth.mjs','/site-auth.css':'site-auth.css','/liga':'liga.html','/finals':'finals.html','/finals.html':'finals.html','/finals.mjs':'finals.mjs','/liga.html':'liga.html','/liga.mjs':'liga.mjs','/liga.css':'liga.css','/league-core.mjs':'league-core.mjs','/finals-core.mjs':'finals-core.mjs','/app.mjs':'app.mjs','/core.mjs':'core.mjs','/membership.mjs':'membership.mjs','/export.mjs':'export.mjs','/responsive.mjs':'responsive.mjs','/style.css':'style.css'};
  if(req.method!=='GET'||!files[req.url])return send(404,{error:'Nicht gefunden'});
  res.writeHead(200,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Type':req.url.endsWith('.webp')?'image/webp':req.url.endsWith('.png')?'image/png':req.url.endsWith('.svg')?'image/svg+xml':req.url.endsWith('.mjs')?'text/javascript':req.url.endsWith('.css')?'text/css':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; img-src 'self' blob: https://api-assets.clashroyale.com; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"});
  res.end(await readFile(new URL(files[req.url],root)));
  }catch(e){send(500,{error:e.message?.startsWith('API')||e.message?.includes('fehlen')?e.message:'Abruf oder Speicherung fehlgeschlagen. Verbindung und lokales Datenverzeichnis prüfen.'});}
 });
-if(process.argv[1]===fileURLToPath(import.meta.url))server.listen(Number(process.env.PORT||3000),process.env.RENDER==='true'?'0.0.0.0':'127.0.0.1',()=>console.log(`War Imperium gestartet · Port ${process.env.PORT||3000}`));
+if(process.argv[1]===fileURLToPath(import.meta.url)){const stopRecording=warAverage.start();server.once('close',stopRecording);server.listen(Number(process.env.PORT||3000),process.env.RENDER==='true'?'0.0.0.0':'127.0.0.1',()=>console.log(`War Imperium gestartet · Port ${process.env.PORT||3000}`));}

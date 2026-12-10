@@ -22,9 +22,9 @@ export function raceSummary(race,roster,tag,now=new Date()){
 }
 export function currentRace(api,configured=()=>true){
  const cache=new Map(),pending=new Map();
- return async tag=>{
+ return async (tag,{fresh=false}={})=>{
   if(!warClan(tag))throw Error('Ungültige Clanauswahl');if(!configured())throw Error('API-Schlüssel fehlt.');
-  const saved=cache.get(tag);if(saved&&Date.now()-Date.parse(saved.updatedAt)<60000)return saved;
+  const saved=cache.get(tag);if(!fresh&&saved&&Date.now()-Date.parse(saved.updatedAt)<60000)return saved;
   if(pending.has(tag))return pending.get(tag);
   const request=Promise.all([api('clans/%23'+tag+'/currentriverrace'),api('clans/%23'+tag+'/members?limit=50')]).then(([race,members])=>{
    if(members.paging?.cursors?.after)throw Error('API-Mitgliederliste unvollständig.');const value=raceSummary(race,members,tag);cache.set(tag,value);return value;
