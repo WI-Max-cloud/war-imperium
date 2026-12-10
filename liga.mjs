@@ -14,12 +14,15 @@ function adminJpgMenu(league){
  const menu=document.createElement('details');menu.className='league-export-menu';menu.open=openExportMenus.has(league.id);menu.ontoggle=()=>{if(menu.open)openExportMenus.add(league.id);else openExportMenus.delete(league.id);};const title=document.createElement('summary');title.textContent='Admin · JPG-Export';menu.append(title);
  const actions=document.createElement('div');actions.className='league-export-actions';
  const table=document.createElement('button');table.type='button';table.textContent='Ligatabelle als JPG';table.disabled=!league.players.length;table.onclick=()=>exportLeagueJpg(league.id,table,{type:'table'});
- const open=document.createElement('button');open.type='button';open.className='open-matches-jpg';open.textContent='Offene Spiele als JPG';open.disabled=!(league.matches??[]).some(m=>m.homeScore==null||m.awayScore==null);open.onclick=()=>exportLeagueJpg(league.id,open);actions.append(table,open);menu.append(actions);
+ actions.append(table);menu.append(actions);
  const range=document.createElement('div');range.className='league-export-range';const from=document.createElement('select'),to=document.createElement('select'),rounds=[...new Set((league.matches??[]).map(m=>m.round))].sort((a,b)=>a-b);
  for(const round of rounds){from.add(new Option('Spieltag '+round,String(round)));to.add(new Option('Spieltag '+round,String(round)));}const saved=jpgRanges.get(league.id);from.value=String(rounds.includes(saved?.from)?saved.from:rounds[0]);to.value=String(rounds.includes(saved?.to)?saved.to:rounds.at(-1));
  for(const [label,input]of [['Von Spieltag',from],['Bis Spieltag',to]]){const field=document.createElement('label');field.textContent=label;input.setAttribute('aria-label',`${league.name}: JPG ${label}`);field.append(input);range.append(field);}
- const change=()=>{if(Number(to.value)<Number(from.value))to.value=from.value;for(const option of to.options)option.disabled=Number(option.value)<Number(from.value);jpgRanges.set(league.id,{from:Number(from.value),to:Number(to.value)});};from.onchange=to.onchange=change;if(rounds.length)change();
- const exportRange=document.createElement('button');exportRange.type='button';exportRange.textContent='Gewählte Spieltage als JPG';exportRange.disabled=from.disabled=to.disabled=!rounds.length;exportRange.onclick=()=>exportLeagueJpg(league.id,exportRange,{type:'rounds',from:Number(from.value),to:Number(to.value)});range.append(exportRange);menu.append(range);return menu;
+ const selectedRange=()=>({from:Number(from.value),to:Number(to.value)});
+ const open=document.createElement('button');open.type='button';open.className='open-matches-jpg';open.textContent='Offene Spiele als JPG';open.disabled=!rounds.length;
+ open.onclick=()=>exportLeagueJpg(league.id,open,{type:'open',...selectedRange()});
+ const change=()=>{if(Number(to.value)<Number(from.value))to.value=from.value;for(const option of to.options)option.disabled=Number(option.value)<Number(from.value);jpgRanges.set(league.id,selectedRange());};from.onchange=to.onchange=change;if(rounds.length)change();
+ const exportRange=document.createElement('button');exportRange.type='button';exportRange.textContent='Gewählte Spieltage als JPG';exportRange.disabled=from.disabled=to.disabled=!rounds.length;exportRange.onclick=()=>exportLeagueJpg(league.id,exportRange,{type:'rounds',...selectedRange()});range.append(open,exportRange);menu.append(range);return menu;
 }
 function standingsJpgPages(league,createdAt,tournamentName,leagueCount){
  const rows=leagueStandings(league),pages=[];for(let i=0;i<rows.length;i+=18)pages.push(rows.slice(i,i+18));
@@ -36,37 +39,37 @@ function standingsJpgPages(league,createdAt,tournamentName,leagueCount){
   ctx.fillStyle='#74ddff';ctx.fillRect(48,canvas.height-46,1104,2);ctx.fillStyle='#a1b7cc';ctx.font='16px Arial';ctx.fillText('Stand: '+createdAt.toLocaleString('de-DE'),60,canvas.height-60);ctx.textAlign='right';ctx.fillText(`SEITE ${index+1} / ${pages.length}`,1140,canvas.height-60);return canvas;
  });
 }
-function jpgPages(league,createdAt,tournamentName,options={type:"open"}){
+function jpgPages(league,createdAt,tournamentName,options){
  const names=new Map(league.players.map(p=>[p.id,p.name]));
- const matches=(league.matches??[]).filter(m=>options.type==='rounds'?m.round>=options.from&&m.round<=options.to:m.homeScore==null||m.awayScore==null).sort((a,b)=>a.round-b.round);
- const pages=[];if(options.type==='rounds'){if(matches.length)pages.push(matches);}else for(let i=0;i<matches.length;i+=10)pages.push(matches.slice(i,i+10));
- return pages.map((page,index)=>()=>{
-  // Keep selected matchdays in one image; use columns for large selections.
-  const columns=options.type==='rounds'&&page.length>42?Math.max(2,Math.ceil(Math.sqrt(page.length*146/1140))):1,rows=Math.ceil(page.length/columns);
+ const matches=(league.matches??[]).filter(m=>m.round>=options.from&&m.round<=options.to&&(options.type==='rounds'||m.homeScore==null||m.awayScore==null)).sort((a,b)=>a.round-b.round);
+ if(!matches.length)return [];
+ return [()=>{
+  // Keep the entire selection in one image, using columns for large selections.
+  const columns=matches.length>42?Math.max(2,Math.ceil(Math.sqrt(matches.length*146/1140))):1,rows=Math.ceil(matches.length/columns);
   const width=60+1140*columns,height=420+rows*146,scale=Math.min(1,8192/width,8192/height,Math.sqrt(16000000/(width*height)));
   const canvas=document.createElement('canvas');canvas.width=Math.floor(width*scale);canvas.height=Math.floor(height*scale);const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
   const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#03172d');bg.addColorStop(1,'#020912');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
   ctx.fillStyle='#f52d4a';ctx.fillRect(48,42,width-96,6);ctx.fillStyle='#74ddff';ctx.fillRect(48,height-46,width-96,2);
   ctx.fillStyle='#94c4df';ctx.font='bold 18px Arial';ctx.fillText('WAR IMPERIUM  /  '+(tournamentName||'LIGA & FINALS'),60,95,1080);
   ctx.fillStyle='#fff';ctx.font='italic bold 62px Arial';ctx.fillText(options.type==='rounds'?'SPIELTAGE':'OFFENE SPIELE',58,170);ctx.fillStyle='#ff425d';ctx.font='bold 36px Arial';ctx.fillText(league.name,60,225);
-  ctx.fillStyle='#bdd0e4';ctx.font='22px Arial';ctx.fillText(options.type==='rounds'?`Spieltag ${options.from} bis ${options.to} · ${matches.length} Begegnungen`:`${matches.length} offene Begegnungen · Jeder gegen jeden`,60,272);
+  ctx.fillStyle='#bdd0e4';ctx.font='22px Arial';ctx.fillText(options.type==='rounds'?`Spieltag ${options.from} bis ${options.to} · ${matches.length} Begegnungen`:`Spieltag ${options.from} bis ${options.to} · ${matches.length} offene Begegnungen`,60,272);
   ctx.strokeStyle='#2b526e';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(60,300);ctx.lineTo(width-60,300);ctx.stroke();
   function player(text,x,y){let lines,size;for(size=26;size>=14;size--){ctx.font=`bold ${size}px Arial`;lines=[''];for(const word of (text??'Unbekannter Spieler').split(/\s+/)){let last=lines.length-1;const combined=lines[last]?lines[last]+' '+word:word;if(ctx.measureText(combined).width<=430)lines[last]=combined;else if(ctx.measureText(word).width<=430)lines.push(word);else{if(lines[last])lines.push('');for(const char of Array.from(word)){last=lines.length-1;if(ctx.measureText(lines[last]+char).width>430)lines.push(char);else lines[last]+=char;}}}if(lines.length<=3)break;}ctx.fillStyle='#f3f7fc';lines.forEach((line,n)=>ctx.fillText(line,x,y+n*(size+5)));}
-  page.forEach((match,i)=>{ctx.save();ctx.translate(Math.floor(i/rows)*1140,0);const top=326+(i%rows)*146;ctx.fillStyle=i%2?'#0b2238':'#071b30';ctx.fillRect(60,top,1080,132);ctx.fillStyle='#f3314c';ctx.fillRect(60,top,4,132);ctx.strokeStyle='#21465e';ctx.strokeRect(60,top,1080,132);
+  matches.forEach((match,i)=>{ctx.save();ctx.translate(Math.floor(i/rows)*1140,0);const top=326+(i%rows)*146;ctx.fillStyle=i%2?'#0b2238':'#071b30';ctx.fillRect(60,top,1080,132);ctx.fillStyle='#f3314c';ctx.fillRect(60,top,4,132);ctx.strokeStyle='#21465e';ctx.strokeRect(60,top,1080,132);
    ctx.fillStyle='#82d8f3';ctx.font='bold 16px Arial';ctx.fillText(`SPIELTAG ${match.round}`,84,top+28);ctx.fillStyle='#91a8bd';ctx.font='16px Arial';ctx.fillText(match.homeScore==null||match.awayScore==null?'NOCH OFFEN':'ERGEBNIS',1000,top+28);
    player(names.get(match.home),84,top+64);player(names.get(match.away),668,top+64);
    ctx.fillStyle='#fa3b55';ctx.font='italic bold 25px Arial';ctx.fillText(match.homeScore==null||match.awayScore==null?'VS':`${match.homeScore}:${match.awayScore}`,581,top+82);ctx.restore();
   });
-  ctx.fillStyle='#a1b7cc';ctx.font='17px Arial';ctx.fillText('Stand: '+createdAt.toLocaleString('de-DE'),60,height-79);ctx.textAlign='right';ctx.fillText(`SEITE ${index+1} / ${pages.length}`,width-60,height-79);ctx.textAlign='left';
+  ctx.fillStyle='#a1b7cc';ctx.font='17px Arial';ctx.fillText('Stand: '+createdAt.toLocaleString('de-DE'),60,height-79);ctx.textAlign='right';ctx.fillText('SEITE 1 / 1',width-60,height-79);ctx.textAlign='left';
   return canvas;
- });
+ }];
 }
-async function exportLeagueJpg(leagueId,trigger,options={type:"open"}){
+async function exportLeagueJpg(leagueId,trigger,options){
  if(currentRole!=='admin'||busy||jpgExportBusy)return;jpgExportBusy=true;trigger.disabled=true;const urls=[];
  try{
   const response=await fetch(tournamentUrl('/api/leagues'));const result=await response.json();if(!response.ok)throw Error(result.error||'Abruf fehlgeschlagen');if(result.role!=='admin')throw Error('Bitte als Admin anmelden.');
   const league=result.state.leagues.find(l=>l.id===leagueId);if(!league)throw Error('Liga nicht gefunden');const createdAt=new Date(),pages=options.type==='table'?standingsJpgPages(league,createdAt,result.tournament?.name,result.state.leagues.length):jpgPages(league,createdAt,result.tournament?.name,options);
-  if(!pages.length){$('league-status').textContent='Keine offenen Spiele in dieser Liga.';return;}
+  if(!pages.length){$('league-status').textContent=options.type==='open'?'Keine offenen Spiele in den gewählten Spieltagen.':'Keine Daten für den gewählten Export.';return;}
   const label=options.type==='table'?'Ligatabelle':options.type==='rounds'?'Spieltage '+options.from+' bis '+options.to:'Offene Spiele';
   const dialog=document.createElement('dialog');dialog.className='jpg-export-dialog';dialog.setAttribute('aria-label',label+' als JPG speichern');
   const title=document.createElement('h2');title.textContent=league.name+' · '+label;const note=document.createElement('p');note.textContent=pages.length===1?'Speichere das Bild über den Button unter der Vorschau.':`${pages.length} Bilder. Speichere die gewünschten Seiten einzeln.`;const close=document.createElement('button');close.type='button';close.textContent='Schließen';close.onclick=()=>dialog.close();dialog.append(title,note,close);
