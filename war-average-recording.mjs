@@ -1,6 +1,6 @@
 import {warClans,warClan} from './war-clans.mjs';
 import {createHash,timingSafeEqual} from 'node:crypto';
-export const sampleHours=[15,19,23,3,7];
+export const sampleHours=[12,16,20,0,6,10];
 const zone=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function berlinTime(now=new Date()){return Object.fromEntries(zone.formatToParts(now).filter(p=>p.type!=='literal').map(p=>[p.type,Number(p.value)]));}
 export function recordingWeek(now=new Date()){
@@ -23,7 +23,7 @@ export function warAverageRecording(storage,getRace,{now=()=>new Date()}={}){
   await init();const due=sampleSlot(now());if(!due)return {status:'outside-window',results:[]};const results=[];
   for(const {tag} of warClans){try{
    const saved=await storage.read(key(tag,due.week),{week:due.week,samples:[]});
-   // The Berlin date identifies the API battle day, including 03:00 and 07:00 after midnight.
+   // The Berlin date identifies the API battle day, including 00:00, 06:00 and 10:00 after midnight.
    const local=berlinTime(now()),battleDate=new Date(Date.UTC(local.year,local.month-1,local.day));if(local.hour<12)battleDate.setUTCDate(battleDate.getUTCDate()-1);const expectedDay=(battleDate.getUTCDay()+4)%7;
    if(expectedDay<1||expectedDay>4){results.push({clan:tag,status:'training'});continue;}
    if(saved.samples.some(s=>s.day===expectedDay&&s.hour===due.hour)){results.push({clan:tag,status:'already-saved'});continue;}
