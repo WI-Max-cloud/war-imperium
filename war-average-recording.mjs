@@ -27,11 +27,11 @@ export function warAverageRecording(storage,getRace,{now=()=>new Date()}={}){
    const local=berlinTime(now()),battleDate=new Date(Date.UTC(local.year,local.month-1,local.day));if(local.hour<12)battleDate.setUTCDate(battleDate.getUTCDate()-1);const expectedDay=(battleDate.getUTCDay()+4)%7;
    if(expectedDay<1||expectedDay>4){results.push({clan:tag,status:'training'});continue;}
    if(saved.samples.some(s=>s.day===expectedDay&&s.hour===due.hour)){results.push({clan:tag,status:'already-saved'});continue;}
-   const race=await getRace(tag,{fresh:true}),observed=now(),slot=sampleSlot(observed),value=race.clans.find(c=>c.tag==='#'+tag)?.average;
+   const race=await getRace(tag,{fresh:true}),observed=now(),slot=sampleSlot(observed),clan=race.clans.find(c=>c.tag==='#'+tag),value=clan?.average;
    if(!slot||slot.week!==due.week||slot.hour!==due.hour||!race.warDay||race.day!==expectedDay){results.push({clan:tag,status:'not-a-battle-day'});continue;}
    // Never label a stale cached response or an unavailable average as a new scheduled measurement.
    const age=observed-new Date(race.updatedAt);if(!Number.isFinite(value)||value<0||!Number.isFinite(age)||age<0||age>120000){results.push({clan:tag,status:'no-value'});continue;}
-   saved.samples.push({day:race.day,hour:due.hour,average:value,recordedAt:observed.toISOString(),sourceAt:race.updatedAt,colosseum:!!race.colosseum});
+   saved.samples.push({day:race.day,hour:due.hour,average:value,remaining:clan.remaining??null,recordedAt:observed.toISOString(),sourceAt:race.updatedAt,colosseum:!!race.colosseum});
    await storage.write(key(tag,due.week),saved);results.push({clan:tag,status:'saved'});
   }catch{results.push({clan:tag,status:'retry'});}}
   return {status:results.some(r=>['retry','no-value'].includes(r.status))?'partial':'ok',results};
