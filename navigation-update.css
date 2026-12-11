@@ -102,3 +102,70 @@ button,.game-button{border-radius:3px}button:first-child,.actions>button:first-c
 .war-average-chart svg{display:block;width:100%;height:auto;max-height:490px;overflow:visible}.war-average-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:.6rem 1.4rem;margin:1rem 0}.war-day-1{color:#73ddff}.war-day-2{color:#ff5873}.war-day-3{color:#ffd36b}.war-day-4{color:#b89aff}
 .war-average-note,.war-average-status{font-size:.85rem;color:#b8d7e8;overflow-wrap:anywhere}.war-average-status:empty{display:none}.war-average-values{margin-top:1rem}.war-average-values summary{cursor:pointer}.war-average-values table{width:100%;table-layout:fixed;margin-top:1rem;font-size:.85rem}.war-average-values th,.war-average-values td{padding:.5rem .15rem;text-align:center;overflow-wrap:anywhere}
 @media(max-width:600px){.war-average-filters{flex-direction:column}.war-average-filters>label,.war-average-days{width:100%;box-sizing:border-box}.war-average-days>div{grid-template-columns:1fr 1fr}.war-average-chart{padding:1rem 0}.war-average-chart svg{min-width:0}.war-average-legend{font-size:.85rem;gap:.6rem}.war-average-values table{font-size:.72rem}}
+
+/* Live-Flussrennen */
+.panel.live-race-panel {
+  margin: 18px 0 32px;
+  padding: clamp(12px, 3vw, 28px);
+  border: 1px solid #3c667f;
+  border-top: 2px solid #8adcf3;
+  border-radius: 12px;
+  background: linear-gradient(150deg, #0b2233, #061725 55%, #071d2a);
+  box-shadow: none;
+}
+.live-race-heading {display: grid; gap: 12px; margin-bottom: 20px}
+.live-race-heading h2 {font-size: clamp(24px, 6vw, 42px); line-height: 1.12}
+.race-controls, .race-ranking-heading, .race-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.race-controls .race-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 5px;
+  background: linear-gradient(110deg, #db1738, #fc4560);
+  font-weight: 800;
+}
+.race-refresh > span:first-child {font-size: 24px; line-height: 1}
+.live-race-status {margin: 0; color: #a4e5ef}
+.race-ranking-heading {justify-content: space-between; margin-bottom: 10px}
+.race-ranking-heading h3 {margin: 0; color: #f3f8fc; font-size: clamp(21px, 5vw, 32px)}
+.race-legend {font-size: clamp(11px, 2.8vw, 15px); gap: 5px 14px}
+.race-legend span {display: inline-flex; gap: 5px; align-items: center}
+.race-legend span::before {content: ""; width: 18px; height: 9px; border-radius: 3px}
+.race-legend-current::before, .race-bar-current {background: linear-gradient(#a7f2fc, #54cde9)}
+.race-legend-projected::before, .race-bar-fill {background: linear-gradient(#fff0ac, #eac45e)}
+.race-ranking-list {list-style: none; padding: 0; margin: 0; border-top: 1px solid #38586a}
+.race-ranking-row {padding: 10px 6px; border-bottom: 1px solid #38586a}
+.race-ranking-row.selected-clan {
+  background: linear-gradient(160deg, #173e4c, #102833);
+  outline: 1px solid #95e9f4;
+  outline-offset: -1px;
+  border-radius: 8px;
+}
+.race-row-heading {display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 8px}
+.race-row-heading .live-race-rank {display: inline; margin: 0; color: #98e9f4}
+.race-clan-name, .race-projected {font-size: clamp(14px, 3.8vw, 23px); font-weight: 850; line-height: 1.25}
+.race-clan-name {margin: 0; overflow-wrap: anywhere; text-transform: uppercase; color: #f3f8fc}
+.race-projected {color: #f6db85; font-variant-numeric: tabular-nums}
+.race-bar {position: relative; height: clamp(20px, 4.5vw, 28px); margin: 8px 0 6px}
+.race-bar-fill, .race-bar-current {position: absolute; inset: 0 auto 0 0; border-radius: 5px}
+.race-bar-current {border-top-right-radius: 0; border-bottom-right-radius: 0}
+.race-bar-value {position: absolute; inset: 0 auto 0 6px; align-content: center; font-weight: 850; font-size: clamp(11px, 3vw, 16px); color: #f3f8fc; text-shadow: 0 1px 3px #000}
+.race-bar-value.on-fill {color: #041a29; text-shadow: none}
+.race-metrics {display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: clamp(10px, 2.6vw, 14px); color: #e0eaf3}
+.race-metric {display: inline-flex; gap: 4px; align-items: baseline}
+.race-metric + .race-metric {border-inline-start: 1px solid #365a6b; padding-inline-start: 8px}
+.race-metric-icon {color: #9ce8f4; font-variant-emoji: text}
+.race-axis {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: relative; margin: 20px 6px 8px; border-top: 1px solid #9ab9cb; color: #d3e2ec; font-size: clamp(10px, 2.5vw, 13px)}
+.race-axis span {position: relative; justify-self: start; padding-top: 7px; transform: translateX(-50%)}
+.race-axis span::before {content: ""; position: absolute; top: 0; left: 50%; height: 5px; border-left: 1px solid currentColor}
+.race-axis span:first-child {transform: none}
+.race-axis span:first-child::before {left: 0}
+.race-axis span:last-child {position: absolute; right: 0; transform: none}
+.race-axis span:last-child::before {left: auto; right: 0}

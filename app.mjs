@@ -167,21 +167,72 @@ $('sync').onclick=sync;$('week').onchange=render;$('window').onchange=render;
 function showError(){ $('status').textContent='Lokaler Server nicht erreichbar.'; }
 load().then(d=>{if(d.configured&&appRole==='admin')sync()}).catch(showError);setInterval(()=>{if(!demo&&appRole==='admin')sync()},3600000);
 
+function raceRanking(clans, tag, el, format) {
+ const ordered=[...clans].sort((a,b)=>(b.projected??-1)-(a.projected??-1)||a.tag.localeCompare(b.tag));
+ const peak=Math.max(0,...ordered.map(clan=>Math.max(clan.points??0,clan.projected??0)));
+ const stepSize=10**Math.floor(Math.log10(Math.max(1,peak/4)));
+ const step=Math.ceil(peak/(4*stepSize))*stepSize||1;
+ const scale=step*4;
+ const percentage=value=>100*(value??0)/scale+'%';
+
+ const ranking=el('section',undefined,'live-race-ranking');
+ const heading=el('div',undefined,'race-ranking-heading');
+ const legend=el('div',undefined,'race-legend');
+ legend.append(el('span','Aktuell','race-legend-current'),el('span','Hochrechnung','race-legend-projected'));
+ heading.append(el('h3','Rangliste'),legend);
+ const list=el('ol',undefined,'race-ranking-list');
+
+ for(const clan of ordered){
+  const row=el('li',undefined,clan.tag==='#'+tag?'race-ranking-row selected-clan':'race-ranking-row');
+  if(clan.tag==='#'+tag)row.setAttribute('aria-current','true');
+  const rank=Number.isFinite(clan.projected)?1+ordered.findIndex(other=>other.projected===clan.projected):null;
+  const title=el('div',undefined,'race-row-heading');
+  const projected=el('strong',Number.isFinite(clan.projected)?format(Math.round(clan.projected)):format(null),'race-projected');
+  projected.setAttribute('aria-label','Hochrechnung: '+projected.textContent);
+  title.append(el('span',rank===null?'—':rank+'.','live-race-rank'),el('h4',clan.name,'race-clan-name'),projected);
+
+  const bar=el('div',undefined,'race-bar');
+  bar.setAttribute('aria-hidden','true');
+  const fill=el('div',undefined,'race-bar-fill');
+  fill.style.width=percentage(Math.max(clan.points??0,clan.projected??0));
+  const current=el('span',undefined,'race-bar-current');
+  current.style.width=percentage(clan.points);
+  // Size the current segment against the same scale as every projected total.
+  bar.append(fill,current);
+  if(Number.isFinite(clan.points))bar.append(el('span',format(clan.points),clan.points/scale>=0.2?'race-bar-value on-fill':'race-bar-value'));
+
+  const metrics=el('div',undefined,'race-metrics');
+  for(const [icon,label,value] of [['🏆','Aktuell',clan.points],['⚔','Offene Angriffe',clan.remaining],['▥','Ø Punkte',clan.average]]){
+   const metric=el('span',undefined,'race-metric'),symbol=el('span',icon,'race-metric-icon');
+   symbol.setAttribute('aria-hidden','true');
+   metric.append(symbol,el('span',label+': '+format(value)));
+   metrics.append(metric);
+  }
+  row.append(title,bar,metrics);
+  list.append(row);
+ }
+
+ ranking.append(heading,list);
+ if(peak>0){
+  const axis=el('div',undefined,'race-axis');
+  axis.setAttribute('aria-label','Punkteskala');
+  for(let tick=0;tick<=4;tick++)axis.append(el('span',format(tick*step)));
+  ranking.append(axis);
+ }
+ return ranking;
+}
+
 // Keep the live view self-contained so an unavailable extra module cannot block history.
 function mountCurrentRace(tag){
  const el=(t,text,cls)=>{const n=document.createElement(t);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;},fmt=n=>Number.isFinite(n)?n.toLocaleString('de-DE',{maximumFractionDigits:2}):'—';
- const panel=el('section',undefined,'panel live-race-panel'),head=el('div',undefined,'live-race-heading'),title=el('h2','Aktuelles Flussrennen'),refresh=el('button','Live-Daten aktualisieren'),status=el('p',undefined,'live-race-status'),body=el('div');status.setAttribute('role','status');head.append(title,refresh);panel.append(head,status,body);document.getElementById('war-clan-name').after(panel);
+ const panel=el('section',undefined,'panel live-race-panel'),head=el('div',undefined,'live-race-heading'),title=el('h2','Aktuelles Flussrennen'),refresh=el('button',undefined,'race-refresh'),status=el('p',undefined,'live-race-status'),body=el('div');status.setAttribute('role','status');const controls=el('div',undefined,'race-controls'),refreshIcon=el('span','⟳');refreshIcon.setAttribute('aria-hidden','true');refresh.append(refreshIcon,el('span','Aktualisieren'));controls.append(refresh,status);head.append(title,controls);panel.append(head,body);document.getElementById('war-clan-name').after(panel);
  const chartHost=el('section');let averageChart;import('./war-average-chart.mjs').then(module=>{averageChart=module.mountWarAverageChart(chartHost,tag);}).catch(()=>{chartHost.textContent='Das Punkteschnitt-Diagramm konnte nicht geladen werden.';});
  let loading=false;
  async function load(){if(loading)return;loading=true;refresh.disabled=true;status.textContent='Laufendes Flussrennen wird geladen …';try{
   const r=await fetch('/api/current-race?clan='+encodeURIComponent(tag)),d=await r.json();if(!r.ok)throw Error(d.error||'Live-Daten konnten nicht geladen werden.');body.replaceChildren();
-  title.textContent=d.name+' · Aktuelles Flussrennen';status.textContent=(d.week?'Woche '+d.week+' · ':'')+(d.colosseum?'Kolosseum · ':'')+(d.warDay?'Kampftag'+(d.day?' '+d.day:''):'Trainingsphase / kein Kampftag')+' · Stand '+new Date(d.updatedAt).toLocaleString('de-DE');
-  body.append(el('h3','Rangliste nach hochgerechneten Punkten'));
+  status.textContent=(d.week?'Woche '+d.week+' · ':'')+(d.colosseum?'Kolosseum · ':'')+(d.warDay?'Kampftag'+(d.day?' '+d.day:''):'Trainingsphase / kein Kampftag')+' · Stand '+new Date(d.updatedAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'});
   if(d.colosseum)body.append(el('p','Kolosseumswochenpunkte und Wochenschnitt · Hochrechnung bis zum Ende des heutigen Kampftags.'));
-  const board=el('div',undefined,'live-race-table-wrap'),table=el('table',undefined,'live-race-table'),thead=el('thead'),header=el('tr');
-  for(const text of ['Clan','Aktuelle Punkte','Offene Clan Angriffe','Punkteschnitt','Hochgerechnete Punkte']){const th=el('th',text);th.scope='col';header.append(th);}thead.append(header);table.append(thead);
-  const tbody=el('tbody'),clans=[...d.clans].sort((a,b)=>(b.projected??-1)-(a.projected??-1)||a.tag.localeCompare(b.tag));
-  for(const c of clans){const tr=el('tr',undefined,c.tag==='#'+tag?'selected-clan':'');const name=el('th');name.scope='row';const rank=c.projected===null?'—':1+clans.filter(o=>o.projected!==null&&o.projected>c.projected).length;name.append(el('span',rank+'.','live-race-rank'),el('span',c.name));tr.append(name);for(const value of [Number.isFinite(c.points)?c.points.toLocaleString('de-DE',{maximumFractionDigits:0}):'—',fmt(c.remaining),fmt(c.average),Number.isFinite(c.projected)?c.projected.toLocaleString('de-DE',{maximumFractionDigits:0}):'—'])tr.append(el('td',value));tbody.append(tr);}table.append(tbody);board.append(table);body.append(board);
+  body.append(raceRanking(d.clans,tag,el,fmt));
   body.append(chartHost);averageChart?.refresh();
   const attacks=el('section',undefined,'live-race-attacks');attacks.append(el('h3','Heute noch offene Angriffe · Aktuelle Mitglieder'));
   if(!d.warDay)attacks.append(el('p','Aktuell ist laut API kein Kampftag. Die offenen Kriegsangriffe werden am Kampftag angezeigt.'));
