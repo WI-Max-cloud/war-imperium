@@ -1,4 +1,4 @@
-import {cwstatsRanks} from './cwstats-ranks.mjs';
+import {warTrophyRanks} from './war-trophy-ranks.mjs';
 import {warAverageRecording,recordingAuthorized} from './war-average-recording.mjs';
 import {translationService} from './translation.mjs';
 import {clanPlayerFinishes} from './clan-player-finishes.mjs';
@@ -27,7 +27,7 @@ const root=new URL('./',import.meta.url), data=new URL('./data/',root);
 const storage=createStorage({directory:data});
 if(process.env.RENDER==='true'&&(!process.env.APP_PASSWORD||process.env.APP_PASSWORD.length<16))throw Error('Für Render ein APP_PASSWORD mit mindestens 16 Zeichen setzen.');
 const handleContent=contentHandler(storage);
-const clanRanks=cwstatsRanks(storage);
+const clanRanks=warTrophyRanks(storage,path=>api(path,true));
 const translateEnglish=translationService(storage);
 const translationRequests=new Map();
 const getFamilyStats=familyStats(storage,api,()=>!!process.env.CLASH_API_KEY);
@@ -138,7 +138,7 @@ export const server=http.createServer(async(req,res)=>{
  if(req.method==='GET'&&req.url==='/api/clan-player-finishes'){try{return send(200,await getClanPlayerFinishes(requestUrl.searchParams.get('clan')||'22QJG0',{retryFailed:requestUrl.searchParams.get('retry')==='failed'}));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/ranked-members'){try{return send(200,await getRankedMembers(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/crown-rankings'){try{return send(200,await getCrownRankings(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
- if(req.method==='GET'&&req.url==='/api/cwstats-ranks')return send(200,await clanRanks.read());
+ if(req.method==='GET'&&req.url==='/api/war-trophy-ranks')return send(200,await clanRanks.read());
  if(req.method==='GET'&&req.url==='/api/family-stats')return send(200,await getFamilyStats());
  if(req.method==='GET'&&req.url==='/api/public-clan'){
 
@@ -267,4 +267,4 @@ export const server=http.createServer(async(req,res)=>{
  res.end(await readFile(new URL(files[req.url],root)));
  }catch(e){send(500,{error:e.message?.startsWith('API')||e.message?.includes('fehlen')?e.message:'Abruf oder Speicherung fehlgeschlagen. Verbindung und lokales Datenverzeichnis prüfen.'});}
 });
-if(process.argv[1]===fileURLToPath(import.meta.url)){const stopRecording=warAverage.start();server.once('close',stopRecording);server.once('close',clanRanks.start());server.listen(Number(process.env.PORT||3000),process.env.RENDER==='true'?'0.0.0.0':'127.0.0.1',()=>console.log(`War Imperium gestartet · Port ${process.env.PORT||3000}`));}
+if(process.argv[1]===fileURLToPath(import.meta.url)){const stopRecording=warAverage.start();server.once('close',stopRecording);if(process.env.CLASH_API_KEY)server.once('close',clanRanks.start());server.listen(Number(process.env.PORT||3000),process.env.RENDER==='true'?'0.0.0.0':'127.0.0.1',()=>console.log(`War Imperium gestartet · Port ${process.env.PORT||3000}`));}

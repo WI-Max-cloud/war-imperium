@@ -11,16 +11,16 @@ if(document.querySelector('[data-family-tag]')){
  }catch{document.querySelectorAll('.family-stats-date').forEach(el=>el.textContent='Clandaten momentan nicht verfügbar.');}
 }
 
-const rankBadges=document.querySelectorAll('[data-cwstats-rank]');
+const rankBadges=document.querySelectorAll('[data-war-trophy-rank]');
 if(rankBadges.length){
  async function refreshRanks(){
   try{
-   const response=await fetch('/api/cwstats-ranks');
+   const response=await fetch('/api/war-trophy-ranks');
    if(!response.ok)return;
    const {ranks}=await response.json();
    for(const badge of rankBadges){
-    const rank=ranks[badge.dataset.cwstatsRank];
-    if(rank)badge.textContent=rank.startsWith('T')?'#'+rank.slice(1)+'=':'#'+rank;
+    const rank=ranks[badge.dataset.warTrophyRank];
+    badge.textContent=Number.isSafeInteger(rank)?'#'+rank.toLocaleString('de-DE'):'—';
    }
   }catch{
    // Keep the last displayed placements when the server is temporarily unavailable.
