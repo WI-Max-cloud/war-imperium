@@ -52,23 +52,33 @@ export function cwstatsRanks(storage,{request=fetch,now=Date.now}={}){
 
  async function update(){
   const previous = await read();
-  if(previous.checkedAt!==null && now()-previous.checkedAt<interval)return;
+  if(previous.results && now()-previous.checkedAt<interval)return;
   const checkedAt = now();
-  const results = await Promise.allSettled(Object.entries(leaderboards).map(async ([id,path])=>{
-   const response = await request('https://cwstats.com'+path,{
-    signal:AbortSignal.timeout(12000),
-    redirect:'error'
-   });
-   if(!response.ok)throw Error('CWStats HTTP '+response.status);
-   return [id,parseClanRank(await response.text(),id.startsWith('daily-'))];
+  const checks = await Promise.all(Object.entries(leaderboards).map(async ([id,path])=>{
+   const signal = AbortSignal.timeout(12000);
+   let body;
+   try{
+    const response = await request('https://cwstats.com'+path,{signal,redirect:'manual'});
+    if(!response.ok)return [id,{status:'http-error',httpStatus:response.status}];
+    body = await response.text();
+   }catch{
+    return [id,{status:signal.aborted?'timeout':'network-error'}];
+   }
+   try{
+    const rank = parseClanRank(body,id.startsWith('daily-'));
+    return [id,rank===null?{status:'rank-unavailable'}:{status:'ok',rank}];
+   }catch{
+    return [id,{status:'parse-error'}];
+   }
   }));
   const ranks = {...previous.ranks};
-  for(const result of results){
-   if(result.status!=='fulfilled')continue;
-   const [id,rank] = result.value;
-   if(rank!==null)ranks[id]=rank;
+  const results = {};
+  for(const [id,{rank,...result}] of checks){
+   results[id]=result;
+   if(rank!==undefined)ranks[id]=rank;
+   else console.warn('CWStats:',id,result.status,result.httpStatus??'');
   }
-  snapshot={checkedAt,ranks};
+  snapshot={checkedAt,ranks,results};
   await storage.write(storageKey,snapshot);
  }
 
