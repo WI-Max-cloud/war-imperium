@@ -169,3 +169,45 @@ button,.game-button{border-radius:3px}button:first-child,.actions>button:first-c
 .race-axis span:first-child::before {left: 0}
 .race-axis span:last-child {position: absolute; right: 0; transform: none}
 .race-axis span:last-child::before {left: auto; right: 0}
+
+.clan-rank-badges {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 860px;
+  margin: 0 auto 24px;
+  padding: 0;
+  list-style: none;
+}
+.clan-rank-badges li {min-width: 0}
+.clan-rank-badges a {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  border-radius: 6px;
+  text-decoration: none;
+  color: #f0f3ff;
+  font-size: clamp(11px, 2.7vw, 14px);
+  font-weight: 750;
+  line-height: 1.2;
+  text-shadow: 0 1px 5px #000;
+}
+.clan-rank-badges a:hover {color: #ffe294}
+.clan-rank-badges strong {
+  font-size: clamp(17px, 5vw, 27px);
+  color: #fff1c8;
+  font-variant-numeric: tabular-nums;
+}
+.clan-rank-art {
+  width: min(100%, 112px);
+  aspect-ratio: 1;
+  background: url('/clan-rank-badges.webp') var(--col, 0%) var(--row, 0%) / 300% 200% no-repeat;
+}
+.clan-rank-badges li:nth-child(3n + 2) {--col: 50%}
+.clan-rank-badges li:nth-child(3n) {--col: 100%}
+.clan-rank-badges li:nth-child(n + 4) {--row: 100%}
+@media (max-width: 750px) {
+  .arena-hero-copy:has(.clan-rank-badges) {padding-top: 185px}
+  .clan-rank-badges {grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 410px; gap: 9px 5px}
+  .clan-rank-art {width: min(100%, 82px)}
+}
