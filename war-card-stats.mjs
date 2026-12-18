@@ -4,6 +4,21 @@ import {cardIcon} from './player-statistics.mjs';
 
 const tag='#22QJG0';
 const key='war-card-stats';
+const minuteMs=60_000;
+// One-day test window, using the observed Berlin reset time.
+const testDay='2026-12-18';
+const testStart=Date.parse('2026-12-18T11:37:00+01:00');
+const testEnd=Date.parse('2026-12-19T11:37:00+01:00');
+const resumeRegular=Date.parse('2026-12-19T12:03:00+01:00');
+
+function cardBattleDay(date){
+ const time=date.getTime();
+ if(time>=testStart&&time<testEnd)return testDay;
+ // The regular calendar would assign this gap to the test day.
+ const day=battleDateKey(date);
+ return day===testDay?null:day;
+}
+
 const knownTypes=new Set(['riverRacePvP','riverRaceDuel','riverRaceDuelColosseum','boatBattle']);
 
 function battleDate(time){
@@ -11,7 +26,7 @@ function battleDate(time){
  if(!match)return null;
  const [,year,month,day,hour,minute,second,fraction='']=match;
  const date=new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}${fraction}Z`);
- return Number.isFinite(date.getTime())?battleDateKey(date):null;
+ return Number.isFinite(date.getTime())?cardBattleDay(date):null;
 }
 
 export function parseWarCards(log,playerTag,day){
@@ -55,6 +70,13 @@ export function summarizeWarCards(day,catalog){
 }
 
 export function warCardSlot(now){
+ const time=now.getTime(),slot=Math.floor(time/minuteMs);
+ if(time>=testStart&&time<resumeRegular){
+  if(time>=testEnd)return null;
+  const minute=slot-Math.floor(testStart/minuteMs);
+  const minutesUntilEnd=Math.floor(testEnd/minuteMs)-slot;
+  return minute%30===0||minutesUntilEnd===2||minutesUntilEnd===1?{day:testDay,slot}:null;
+ }
  const {hour,minute}=berlinTime(now);
  const previous=hour===12&&minute===2;
  const day=battleDateKey(previous?new Date(now.getTime()-4*60000):now);
@@ -67,7 +89,7 @@ export function warCardStats(storage,api){
  const readState=()=>storage.read(key,{catalog:[],days:{}});
  async function read(){
   const state=await readState();
-  const day=battleDateKey()??Object.keys(state.days).sort().at(-1);
+  const day=cardBattleDay(new Date())??Object.keys(state.days).sort().at(-1);
   return {day,running,stats:state.days[day]?summarizeWarCards(state.days[day],state.catalog):null};
  }
  async function collect({day,slot}){
