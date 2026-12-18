@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Tagesrang Deutschland · War Imperium</title>
+ <link rel="stylesheet" href="/home.css">
+ <link rel="stylesheet" href="/navigation-update.css">
+ <script type="module" src="/menu-login.mjs"></script>
+ <script type="module" src="/tagesrang-de.mjs"></script>
+</head>
+<body class="public-content-page">
+ <header class="site-header">
+  <a class="brand" href="/"><img src="/crest.svg" alt="" width="44" height="56"><strong>WAR IMPERIUM</strong></a>
+  <nav aria-label="Hauptnavigation"><a href="/">Home</a><button type="button" class="menu-login">Login</button></nav>
+ </header>
+ <main class="public-main">
+  <p class="eyebrow">Admin-Test</p>
+  <h1>Tagesrang Deutschland</h1>
+  <p>Clankrieg · Legendär II · 4.000 bis 4.999 Kriegstrophäen</p>
+  <p id="daily-status" role="status">Abrufstatus wird geladen …</p>
+  <section class="neon-panel">
+   <header><h2>War Imperium</h2></header>
+   <div class="panel-content"><p id="daily-own">Noch kein auswertbarer Rang.</p></div>
+  </section>
+  <section class="neon-panel">
+   <header><h2>Top 10 nach Punkteschnitt</h2></header>
+   <div class="panel-content">
+    <p id="daily-board-status">Noch keine Rangliste verfügbar.</p>
+    <ol id="daily-top" class="family-clan-list"></ol>
+   </div>
+  </section>
+ </main>
+</body>
+</html>

@@ -4,7 +4,7 @@ const clanTag = '22QJG0';
 const interval = 15 * 60 * 1000;
 const storageKey = 'war-trophy-badge-ranks';
 
-async function germanyLocation(api){
+export async function germanyLocation(api){
  const clan = await api('clans/%23'+clanTag);
  if(clan.location?.countryCode==='DE' && clan.location.id)return clan.location.id;
  const locations = await api('locations?limit=1000');

@@ -4,6 +4,20 @@ if(header){
  const paths={home:'M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10',news:'M4 3h16v18H4zM8 7h8M8 11h8M8 15h3M8 18h3M14 15h2M14 18h2',clans:'M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3 21v-3a6 6 0 0 1 12 0v3M17 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v2',gallery:'M3 3h18v18H3zM3 17l6-6 4 4 3-3 5 5M15 7h.01',war:'m4 3 14 14m-1-3 4 4-3 3-4-4M20 3 6 17m1-3-4 4 3 3 4-4',trophy:'M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a5 5 0 0 0 5 5M17 5h4v3a5 5 0 0 1-5 5M12 14v7M8 21h8',stats:'M4 21V12h4v9M10 21V7h4v14M16 21V3h4v18'};
  const icon=name=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML='<path d="'+paths[name]+'"/>';return svg;};
  const definitions=[{title:'Community',key:'community',icon:'clans',links:[['News','/news','news','Neuigkeiten aus dem Imperium'],['Clans','/clans','clans','Unsere War Imperium Familie'],['Galerie','/galerie','gallery','Bilder und gemeinsame Momente']]},{title:'Wettkampf',key:'competition',icon:'war',links:[['Clankrieg','/clankrieg','war','Clankriege und Leistungen im Blick'],['Turniere','/turniere','trophy','Liga, Spielpläne und Finals'],['Spielerstatistiken','/spielerstatistiken','stats','Profile und Statistiken unserer Spieler']]}];
+ fetch('/api/session').then(response=>response.ok?response.json():null).then(session=>{
+  if(session?.role!=='admin')return;
+  const panel=document.getElementById('wi-competition-panel');
+  const link=document.createElement('a');
+  link.href='/tagesrang-de';
+  link.className='wi-nav-link';
+  link.append(icon('stats'),document.createTextNode('Tagesrang Deutschland'));
+  if(location.pathname===link.getAttribute('href')){
+   link.classList.add('active');
+   link.setAttribute('aria-current','page');
+   panel.parentElement.classList.add('has-active');
+  }
+  panel.append(link);
+ }).catch(()=>{});
  const page=location.pathname.replace(/\.html$/,'').replace(/\/$/,'')||'/';
  const activePath=page==='/clan'||page==='/clan-ranglisten'?'/clans':['/liga','/finals'].includes(page)?'/turniere':page;
  header.classList.add('wi-menu-header');nav.id='main-nav';nav.classList.add('wi-grouped-nav');nav.setAttribute('aria-label','Hauptnavigation');nav.replaceChildren();
