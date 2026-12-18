@@ -1,4 +1,3 @@
-import {createHash,timingSafeEqual} from 'node:crypto';
 import {warCardStats} from './war-card-stats.mjs';
 import {worldWarBenchmark,worldWarBenchmarkSeries,worldTags} from './probe-world-war.mjs';
 import {dailyWarRanking,germanLegendaryTwoTags} from './probe-daily-war-de.mjs';
@@ -66,38 +65,6 @@ export async function api(path,absolute=false){
  if(!r.ok)throw Error(({403:'API-Zugriff verweigert: Schlüssel und freigegebene öffentliche IP prüfen.',429:'API-Limit erreicht. Später erneut versuchen.',503:'Clash-Royale-API vorübergehend nicht verfügbar.'})[r.status]||`API antwortet mit Status ${r.status}`);
  return r.json();
 }
-let duelSchemaProbe;
-async function inspectDuelSchema(){
- const roster=await api('clans/%2322QJG0/members?limit=50',true);
- const samples=[];
- let checked=0;
- const describeSide=side=>({
-  fields:Object.keys(side??{}).sort(),
-  cards:Array.isArray(side?.cards)?side.cards.length:null,
-  uniqueCards:Array.isArray(side?.cards)?new Set(side.cards.map(card=>card.id)).size:null,
-  cardFields:Object.keys(side?.cards?.[0]??{}).sort(),
-  crowns:side?.crowns??null,
-  rounds:Array.isArray(side?.rounds)?side.rounds.map(round=>({
-   fields:Object.keys(round??{}).sort(),
-   crowns:round?.crowns??null,
-   cards:Array.isArray(round?.cards)?round.cards.length:null,
-   kingTowerHitPoints:round?.kingTowerHitPoints??null,
-   princessTowersHitPoints:round?.princessTowersHitPoints??null
-  })):null
- });
- for(let i=0;i<roster.items.length;i+=5){
-  const logs=await Promise.all(roster.items.slice(i,i+5).map(member=>api('players/'+encodeURIComponent(member.tag)+'/battlelog',true)));
-  checked+=logs.length;
-  for(const log of logs){
-   for(const battle of log){
-    if(!/^riverRaceDuel/i.test(battle.type))continue;
-    samples.push({type:battle.type,fields:Object.keys(battle).sort(),team:describeSide(battle.team?.[0]),opponent:describeSide(battle.opponent?.[0])});
-    if(samples.length===8)return {checked,samples};
-   }
-  }
- }
- return {checked,samples};
-}
 export const server=http.createServer(async(req,res)=>{
  const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
  try{
@@ -115,14 +82,6 @@ export const server=http.createServer(async(req,res)=>{
  if(req.method==='POST'&&requestUrl.pathname==='/api/war-average-capture'){
   if(!recordingAuthorized(req.headers.authorization,process.env.WAR_RECORDING_TOKEN))return send(403,{error:'Not allowed'});
   const result=await warAverage.capture();return send(result.status==='partial'?503:200,result);
- }
- if(req.method==='GET'&&req.url==='/api/duel-schema-probe'){
-  const authorization=req.headers.authorization;
-  const key=typeof authorization==='string'&&authorization.startsWith('Bearer ')?authorization.slice(7):'';
-  const hash=createHash('sha256').update(key).digest();
-  if(!timingSafeEqual(hash,Buffer.from('fdfc210f53168a302cf61ceb733ca3fc6e75febc85061aaa01c8b2ccc01efeac','hex')))return send(403,{error:'Anfrage nicht erlaubt'});
-  duelSchemaProbe??=inspectDuelSchema();
-  return send(200,await duelSchemaProbe);
  }
  if(req.method==='GET'&&req.url==='/health')return send(200,{status:'ok'});
  const role=sessionRole(req.headers.cookie)||(!process.env.APP_PASSWORD?accessRole(undefined):null)||'guest';
