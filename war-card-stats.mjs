@@ -7,8 +7,8 @@ const key='war-card-stats';
 const minuteMs=60_000;
 // One-day test window, using the observed Berlin reset time.
 const testDay='2026-12-18';
-const testStart=Date.parse('2026-12-18T11:37:00+01:00');
-const testEnd=Date.parse('2026-12-19T11:37:00+01:00');
+const testStart=Date.parse('2026-12-18T10:37:00+01:00');
+const testEnd=Date.parse('2026-12-19T10:37:00+01:00');
 const resumeRegular=Date.parse('2026-12-19T12:03:00+01:00');
 
 function cardBattleDay(date){
@@ -48,6 +48,10 @@ export function parseWarCards(log,playerTag,day){
   battles[id]={cards,outcome};
  }
  return battles;
+}
+
+function battlesInDay(battles,day){
+ return Object.fromEntries(Object.entries(battles).filter(([id])=>battleDate(id.split(':')[1])===day));
 }
 
 export function summarizeWarCards(day,catalog){
@@ -90,7 +94,9 @@ export function warCardStats(storage,api){
  async function read(){
   const state=await readState();
   const day=cardBattleDay(new Date())??Object.keys(state.days).sort().at(-1);
-  return {day,running,stats:state.days[day]?summarizeWarCards(state.days[day],state.catalog):null};
+  const saved=state.days[day];
+  const stats=saved?summarizeWarCards(day===testDay?{...saved,battles:battlesInDay(saved.battles,day)}:saved,state.catalog):null;
+  return {day,running,stats};
  }
  async function collect({day,slot}){
   if(running||lastSlot===slot)return;
@@ -103,7 +109,7 @@ export function warCardStats(storage,api){
    const roster=await api('clans/%2322QJG0/members?limit=50');
    if(!Array.isArray(roster.items)||roster.paging?.cursors?.after)throw Error('Clanmitgliederliste unvollständig.');
    const players=[...new Set(roster.items.map(member=>member.tag))];
-   const battles={...existing.battles};
+   const battles=day===testDay?battlesInDay(existing.battles,day):{...existing.battles};
    let received=0;
    for(let index=0;index<players.length;index+=5){
     if(index)await delay(750);
@@ -132,7 +138,11 @@ export function warCardStats(storage,api){
    const slot=warCardSlot(new Date());
    if(slot)collect(slot).catch(error=>console.warn('Clankrieg-Kartenstatistik:',error.message));
   };
-  tick();
+  const now=Date.now();
+  if(now>=testStart&&now<testEnd&&!warCardSlot(new Date(now))){
+   const lastScheduled=testStart+Math.floor((now-testStart)/(30*minuteMs))*30*minuteMs;
+   collect({day:testDay,slot:Math.floor(lastScheduled/minuteMs)}).catch(error=>console.warn('Clankrieg-Kartenstatistik:',error.message));
+  }else tick();
   const timer=setInterval(tick,10000);
   timer.unref();
   return ()=>clearInterval(timer);
