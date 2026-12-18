@@ -10,7 +10,7 @@ if(header){
   const link=document.createElement('a');
   link.href='/tagesrang-de';
   link.className='wi-nav-link';
-  link.append(icon('stats'),document.createTextNode('Tagesrang Deutschland'));
+  link.append(icon('stats'),document.createTextNode('Tagesranglisten'));
   if(location.pathname===link.getAttribute('href')){
    link.classList.add('active');
    link.setAttribute('aria-current','page');

@@ -3,7 +3,7 @@
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
- <title>Tagesrang Deutschland · War Imperium</title>
+ <title>Clankrieg-Tagesranglisten · War Imperium</title>
  <link rel="stylesheet" href="/home.css">
  <link rel="stylesheet" href="/navigation-update.css">
  <script type="module" src="/menu-login.mjs"></script>
@@ -14,29 +14,37 @@
   <a class="brand" href="/"><img src="/crest.svg" alt="" width="44" height="56"><strong>WAR IMPERIUM</strong></a>
   <nav aria-label="Hauptnavigation"><a href="/">Home</a><button type="button" class="menu-login">Login</button></nav>
  </header>
- <main class="public-main">
+ <main class="public-main daily-war-page">
   <p class="eyebrow">Admin-Test</p>
-  <h1>Tagesrang Deutschland</h1>
-  <p>Clankrieg · Legendär II · 4.000 bis 4.999 Kriegstrophäen</p>
-  <p id="daily-status" role="status">Abrufstatus wird geladen …</p>
+  <h1>Tagesranglisten</h1>
+  <p>Abrufe zur vollen und halben Stunde · Europe/Berlin</p>
+  <div class="daily-war-grid">
+   <section data-daily-board="germany" aria-labelledby="daily-germany-title">
+    <h2 id="daily-germany-title">Tagesrang Deutschland 🇩🇪</h2>
+    <p>Clankrieg · Legendär II · 4.000–4.999 Kriegstrophäen</p>
+    <p class="daily-status" role="status">Abrufstatus wird geladen …</p>
+    <h3>War Imperium</h3>
+    <p class="daily-own">Noch kein auswertbarer Rang.</p>
+    <h3>Top 10 nach Punkteschnitt</h3>
+    <div class="daily-table-frame"></div>
+   </section>
+   <section data-daily-board="world" aria-labelledby="daily-world-title">
+    <h2 id="daily-world-title">Tagesrang weltweit 🌐</h2>
+    <p>Clankrieg · Top 1.000 nach Kriegstrophäen</p>
+    <p class="daily-status" role="status">Abrufstatus wird geladen …</p>
+    <h3>War Imperium</h3>
+    <p class="daily-own">Noch kein auswertbarer Rang.</p>
+    <h3>Top 10 nach Punkteschnitt</h3>
+    <div class="daily-table-frame"></div>
+   </section>
+  </div>
+  <p class="daily-table-note">Ø Punkte pro Angriff · Offen = offene Clanangriffe</p>
   <section class="neon-panel">
-   <header><h2>War Imperium</h2></header>
-   <div class="panel-content"><p id="daily-own">Noch kein auswertbarer Rang.</p></div>
-  </section>
-  <section class="neon-panel">
-   <header><h2>Top 10 nach Punkteschnitt</h2></header>
+   <header><h2>API-Tests</h2></header>
    <div class="panel-content">
-    <p id="daily-board-status">Noch keine Rangliste verfügbar.</p>
-    <ol id="daily-top" class="family-clan-list"></ol>
+    <p id="world-benchmark">Weltweit</p>
+    <p id="germany-benchmark">Deutschland</p>
    </div>
-  </section>
-  <section class="neon-panel">
-   <header><h2>API-Test weltweit</h2></header>
-   <div class="panel-content"><p id="world-benchmark">Warte auf den Testlauf.</p></div>
-  </section>
-  <section class="neon-panel">
-   <header><h2>API-Test Deutschland</h2></header>
-   <div class="panel-content"><p id="germany-benchmark">Warte auf den Testlauf.</p></div>
   </section>
  </main>
 </body>

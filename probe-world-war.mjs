@@ -4,7 +4,7 @@ const target=1000;
 const batchSize=10;
 const batchPause=750;
 
-async function worldTags(api){
+export async function worldTags(api){
  const tags=new Set(),cursors=new Set();
  let cursor;
  do{

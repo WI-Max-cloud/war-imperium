@@ -1,5 +1,5 @@
-import {worldWarBenchmark,worldWarBenchmarkSeries} from './probe-world-war.mjs';
-import {dailyWarGermany,germanLegendaryTwoTags} from './probe-daily-war-de.mjs';
+import {worldWarBenchmark,worldWarBenchmarkSeries,worldTags} from './probe-world-war.mjs';
+import {dailyWarRanking,germanLegendaryTwoTags} from './probe-daily-war-de.mjs';
 import {warTrophyRanks} from './war-trophy-ranks.mjs';
 import {warAverageRecording,recordingAuthorized} from './war-average-recording.mjs';
 import {translationService} from './translation.mjs';
@@ -30,7 +30,8 @@ const storage=createStorage({directory:data});
 if(process.env.RENDER==='true'&&(!process.env.APP_PASSWORD||process.env.APP_PASSWORD.length<16))throw Error('Für Render ein APP_PASSWORD mit mindestens 16 Zeichen setzen.');
 const handleContent=contentHandler(storage);
 const clanRanks=warTrophyRanks(storage,path=>api(path,true));
-const dailyWarRanks=dailyWarGermany(storage,path=>api(path,true));
+const dailyWarRanks=dailyWarRanking(storage,path=>api(path,true),{key:'daily-war-de-test',loadTags:germanLegendaryTwoTags,concurrency:5});
+const worldDailyWarRanks=dailyWarRanking(storage,path=>api(path,true),{key:'daily-war-world',loadTags:worldTags,concurrency:20});
 const worldBenchmark=worldWarBenchmark(storage,path=>api(path,true));
 const worldBenchmarkSeries=worldWarBenchmarkSeries(storage,path=>api(path,true));
 const germanyBenchmark=worldWarBenchmark(storage,path=>api(path,true),{storageKey:'de-war-benchmark-10',loadTags:germanLegendaryTwoTags});
@@ -144,7 +145,7 @@ export const server=http.createServer(async(req,res)=>{
  if(req.method==='GET'&&req.url==='/api/clan-player-finishes'){try{return send(200,await getClanPlayerFinishes(requestUrl.searchParams.get('clan')||'22QJG0',{retryFailed:requestUrl.searchParams.get('retry')==='failed'}));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/ranked-members'){try{return send(200,await getRankedMembers(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/crown-rankings'){try{return send(200,await getCrownRankings(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
- if(req.method==='GET'&&req.url==='/api/tagesrang-de')return send(200,{...await dailyWarRanks.read(),worldBenchmark:await worldBenchmark.read(),germanyBenchmark:await germanyBenchmark.read()});
+ if(req.method==='GET'&&req.url==='/api/tagesrang-de')return send(200,{germany:await dailyWarRanks.read(),world:await worldDailyWarRanks.read(),worldBenchmark:await worldBenchmark.read(),germanyBenchmark:await germanyBenchmark.read()});
  if(req.method==='GET'&&req.url==='/api/war-trophy-ranks')return send(200,await clanRanks.read());
  if(req.method==='GET'&&req.url==='/api/family-stats')return send(200,await getFamilyStats());
  if(req.method==='GET'&&req.url==='/api/public-clan'){
@@ -274,4 +275,4 @@ export const server=http.createServer(async(req,res)=>{
  res.end(await readFile(new URL(files[req.url],root)));
  }catch(e){send(500,{error:e.message?.startsWith('API')||e.message?.includes('fehlen')?e.message:'Abruf oder Speicherung fehlgeschlagen. Verbindung und lokales Datenverzeichnis prüfen.'});}
 });
-if(process.argv[1]===fileURLToPath(import.meta.url)){const stopRecording=warAverage.start();server.once('close',stopRecording);if(process.env.CLASH_API_KEY){server.once('close',clanRanks.start());server.once('close',dailyWarRanks.start());worldBenchmark.start().then(()=>germanyBenchmark.start()).then(()=>worldBenchmarkSeries.start()).catch(error=>console.warn('Clan-API-Test:',error.message));}server.listen(Number(process.env.PORT||3000),process.env.RENDER==='true'?'0.0.0.0':'127.0.0.1',()=>console.log(`War Imperium gestartet · Port ${process.env.PORT||3000}`));}
+if(process.argv[1]===fileURLToPath(import.meta.url)){const stopRecording=warAverage.start();server.once('close',stopRecording);if(process.env.CLASH_API_KEY){server.once('close',clanRanks.start());server.once('close',dailyWarRanks.start());server.once('close',worldDailyWarRanks.start());worldBenchmark.start().then(()=>germanyBenchmark.start()).then(()=>worldBenchmarkSeries.start()).catch(error=>console.warn('Clan-API-Test:',error.message));}server.listen(Number(process.env.PORT||3000),process.env.RENDER==='true'?'0.0.0.0':'127.0.0.1',()=>console.log(`War Imperium gestartet · Port ${process.env.PORT||3000}`));}

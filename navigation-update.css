@@ -210,3 +210,28 @@ button,.game-button{border-radius:3px}button:first-child,.actions>button:first-c
   .clan-rank-badges {max-width: 250px; gap: 9px 5px}
   .clan-rank-art {width: min(100%, 82px)}
 }
+
+.daily-war-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 24px;
+  margin-block: 24px;
+}
+.daily-war-grid section {min-width: 0; background: #05111de8; border: 1px solid #2b465f; border-radius: 10px; padding: clamp(10px, 2vw, 22px)}
+.daily-war-grid h2, .daily-war-grid h3 {line-height: 1.15; font-weight: 900; font-style: italic}
+.daily-war-grid h2 {border-inline-start: 5px solid #00aaff; padding-inline-start: 10px; margin-block: 4px 12px}
+.daily-war-grid h3 {border-inline-start: 4px solid #ff3556; padding-inline-start: 8px; margin-block: 22px 10px}
+.daily-status, .daily-table-note {color: #b7c8dc; font-size: .88rem}
+.daily-own {padding: 10px; background: #082438; border: 1px solid #40d6ef; border-radius: 6px; font-weight: 750}
+.daily-table-frame {border: 1px solid #4b637d; border-radius: 6px; overflow: hidden}
+.daily-table-frame > p {padding-inline: 8px}
+.daily-table-frame table {width: 100%; border-collapse: collapse; table-layout: fixed; font-size: clamp(.74rem, 2.75vw, 1rem)}
+.daily-table-frame thead {background: #102335}
+.daily-table-frame td, .daily-table-frame th {padding: 10px 4px; border-bottom: 1px solid #31495f; text-align: center}
+.daily-table-frame th:first-child {width: 13%}
+.daily-table-frame th:nth-child(3) {width: 24%}
+.daily-table-frame th:last-child {width: 17%}
+.daily-table-frame th:nth-child(2) {text-align: left; overflow-wrap: anywhere}
+.daily-table-frame td:nth-child(3) {color: #49d6ff; font-weight: 850}
+.daily-table-frame tr:last-child td, .daily-table-frame tbody tr:last-child th {border-bottom: 0}
+.daily-highlight {background: #0c273b; outline: 2px solid #32d8ef; outline-offset: -2px}

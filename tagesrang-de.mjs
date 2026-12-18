@@ -1,42 +1,68 @@
-const status=document.getElementById('daily-status');
-const own=document.getElementById('daily-own');
-const top=document.getElementById('daily-top');
-const boardStatus=document.getElementById('daily-board-status');
+const sections=document.querySelectorAll('[data-daily-board]');
 const formatTime=value=>new Date(value).toLocaleString('de-DE',{timeZone:'Europe/Berlin',dateStyle:'short',timeStyle:'short'});
 const formatAverage=value=>value.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
-const describe=row=>`Platz ${row.rank} · ${formatAverage(row.average)} Punkte pro Angriff · ${row.remaining} Angriffe offen`;
+const ownTag='#22QJG0';
+
+function element(tag,text){
+ const node=document.createElement(tag);
+ if(text!==undefined)node.textContent=text;
+ return node;
+}
+
+function tableFor(rows){
+ const table=element('table');
+ const heading=table.createTHead().insertRow();
+ for(const label of ['Rang','Clan','Ø Punkte','Offen']){
+  const cell=element('th',label);
+  cell.scope='col';
+  heading.append(cell);
+ }
+ const body=table.createTBody();
+ for(const clan of rows){
+  const row=body.insertRow();
+  if(clan.tag===ownTag)row.classList.add('daily-highlight');
+  row.insertCell().textContent=clan.rank;
+  const name=element('th',clan.name);
+  name.scope='row';
+  row.append(name);
+  row.insertCell().textContent=formatAverage(clan.average);
+  row.insertCell().textContent=clan.remaining??'—';
+ }
+ return table;
+}
+
+function renderRanking(section,{latest,board,running}){
+ const status=section.querySelector('.daily-status');
+ const own=section.querySelector('.daily-own');
+ const frame=section.querySelector('.daily-table-frame');
+ status.textContent=latest
+  ? `Letzter Abruf: ${formatTime(latest.checkedAt)} · ${latest.error??`${latest.received} von ${latest.eligible} Clans abgerufen · ${latest.withAverage} gewertet`}`
+  : 'Warte auf den ersten Abruf.';
+ if(latest?.rateLimited)status.textContent+=' · API-Limit erreicht.';
+ if(board&&board.finishedAt!==latest?.checkedAt)status.textContent+=' · Angezeigter Stand: '+formatTime(board.finishedAt)+'.';
+ if(running)status.textContent+=' · Abruf läuft.';
+ const clan=board?.own;
+ own.textContent=clan
+  ? `Platz ${clan.rank} · ${formatAverage(clan.average)} Ø Punkte · ${clan.remaining??'—'} offen`
+  : 'War Imperium hat in diesem Stand keinen auswertbaren Rang.';
+ frame.replaceChildren(board?.top.length?tableFor(board.top):element('p','Keine Clans mit auswertbarem Punkteschnitt.'));
+}
 
 async function load(){
  try{
   const response=await fetch('/api/tagesrang-de');
   if(!response.ok)throw Error('Abrufstatus konnte nicht geladen werden.');
-  const {latest,board,running,verified,worldBenchmark,germanyBenchmark}=await response.json();
-  status.textContent=latest
-   ? `Letzter Abruf: ${formatTime(latest.checkedAt)} · ${latest.error??`${latest.received} von ${latest.eligible} Clans abgerufen · ${latest.withAverage} mit Punkteschnitt`}`
-   : 'Warte auf den ersten API-Probelauf.';
-  if(latest?.rateLimited)status.textContent+=' · API-Limit erreicht.';
-  if(running)status.textContent+=' · Abruf läuft.';
-  else if(latest&&!verified)status.textContent+=' · Stündlicher Abruf wartet auf einen vollständigen Probelauf.';
-  for(const [element,benchmark] of [['world-benchmark',worldBenchmark],['germany-benchmark',germanyBenchmark]]){
+  const data=await response.json();
+  for(const section of sections)renderRanking(section,data[section.dataset.dailyBoard]);
+  for(const [id,label,benchmark] of [['world-benchmark','Weltweit',data.worldBenchmark],['germany-benchmark','Deutschland',data.germanyBenchmark]]){
    if(!benchmark)continue;
-   const {status,received,attempted,eligible,target,elapsedMs,concurrency}=benchmark;
+   const {received,eligible,target,elapsedMs,concurrency}=benchmark;
    const seconds=Math.floor(elapsedMs/1000);
-   const detail={running:'Läuft',completed:'Abgeschlossen','rate-limited':'API-Limit erreicht',failed:'Fehlgeschlagen',interrupted:'Unterbrochen'}[status];
-   document.getElementById(element).textContent=`${detail} · ${concurrency??4} parallel · ${received} von ${eligible??target} Clans erfolgreich · ${attempted} Anfragen · ${Math.floor(seconds/60)} Min. ${seconds%60} Sek.`;
+   document.getElementById(id).textContent=`${label} · ${concurrency??4} parallel · ${received} von ${eligible??target} erfolgreich · ${Math.floor(seconds/60)} Min. ${seconds%60} Sek.`;
   }
-  if(!board)return;
-  boardStatus.textContent=`Ranglistenstand: ${formatTime(board.finishedAt)} · ${board.withAverage} von ${board.eligible} Clans gewertet`;
-  own.textContent=board.own?describe(board.own):'War Imperium hat in diesem Abruf keinen auswertbaren Punkteschnitt.';
-  top.replaceChildren(...board.top.map(row=>{
-   const item=document.createElement('li');
-   const copy=document.createElement('div'),name=document.createElement('h3'),details=document.createElement('p');
-   name.textContent=row.name;
-   details.textContent=describe(row);
-   copy.append(name,details);
-   item.append(copy);
-   return item;
-  }));
- }catch(error){status.textContent=error.message;}
+ }catch(error){
+  for(const section of sections)section.querySelector('.daily-status').textContent=error.message;
+ }
 }
 load();
 setInterval(()=>{if(!document.hidden)load();},15000);
