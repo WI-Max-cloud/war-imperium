@@ -1,6 +1,7 @@
 const status=document.getElementById('daily-status');
 const own=document.getElementById('daily-own');
 const top=document.getElementById('daily-top');
+const worldStatus=document.getElementById('world-benchmark');
 const boardStatus=document.getElementById('daily-board-status');
 const formatTime=value=>new Date(value).toLocaleString('de-DE',{timeZone:'Europe/Berlin',dateStyle:'short',timeStyle:'short'});
 const formatAverage=value=>value.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -10,13 +11,19 @@ async function load(){
  try{
   const response=await fetch('/api/tagesrang-de');
   if(!response.ok)throw Error('Abrufstatus konnte nicht geladen werden.');
-  const {latest,board,running,verified}=await response.json();
+  const {latest,board,running,verified,worldBenchmark}=await response.json();
   status.textContent=latest
    ? `Letzter Abruf: ${formatTime(latest.checkedAt)} · ${latest.error??`${latest.received} von ${latest.eligible} Clans abgerufen · ${latest.withAverage} mit Punkteschnitt`}`
    : 'Warte auf den ersten API-Probelauf.';
   if(latest?.rateLimited)status.textContent+=' · API-Limit erreicht.';
   if(running)status.textContent+=' · Abruf läuft.';
   else if(latest&&!verified)status.textContent+=' · Stündlicher Abruf wartet auf einen vollständigen Probelauf.';
+  if(worldBenchmark){
+   const {status,received,attempted,eligible,target,elapsedMs}=worldBenchmark;
+   const seconds=Math.floor(elapsedMs/1000);
+   const detail={running:'Läuft',completed:'Abgeschlossen','rate-limited':'API-Limit erreicht',failed:'Fehlgeschlagen',interrupted:'Unterbrochen'}[status];
+   worldStatus.textContent=`${detail} · ${received} von ${eligible??target} Clans erfolgreich · ${attempted} Anfragen · ${Math.floor(seconds/60)} Min. ${seconds%60} Sek.`;
+  }
   if(!board)return;
   boardStatus.textContent=`Ranglistenstand: ${formatTime(board.finishedAt)} · ${board.withAverage} von ${board.eligible} Clans gewertet`;
   own.textContent=board.own?describe(board.own):'War Imperium hat in diesem Abruf keinen auswertbaren Punkteschnitt.';
