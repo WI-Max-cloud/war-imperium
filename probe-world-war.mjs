@@ -1,8 +1,8 @@
 import {setTimeout as delay} from 'node:timers/promises';
 
-const storageKey='world-war-benchmark-v1';
+const storageKey='world-war-benchmark-10';
 const target=1000;
-const batchSize=4;
+const batchSize=10;
 const batchPause=750;
 
 async function worldTags(api){
@@ -55,7 +55,7 @@ export function worldWarBenchmark(storage,api){
   running=true;
   try{
    if(await storage.read(storageKey,null))return;
-   state={status:'running',target,eligible:null,attempted:0,received:0,failed:0,rateLimited:false,startedAt:new Date().toISOString()};
+   state={status:'running',target,concurrency:batchSize,eligible:null,attempted:0,received:0,failed:0,rateLimited:false,startedAt:new Date().toISOString()};
    await storage.write(storageKey,state);
    try{
     await benchmarkWorldWar(api,state);

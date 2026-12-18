@@ -19,10 +19,10 @@ async function load(){
   if(running)status.textContent+=' · Abruf läuft.';
   else if(latest&&!verified)status.textContent+=' · Stündlicher Abruf wartet auf einen vollständigen Probelauf.';
   if(worldBenchmark){
-   const {status,received,attempted,eligible,target,elapsedMs}=worldBenchmark;
+   const {status,received,attempted,eligible,target,elapsedMs,concurrency}=worldBenchmark;
    const seconds=Math.floor(elapsedMs/1000);
    const detail={running:'Läuft',completed:'Abgeschlossen','rate-limited':'API-Limit erreicht',failed:'Fehlgeschlagen',interrupted:'Unterbrochen'}[status];
-   worldStatus.textContent=`${detail} · ${received} von ${eligible??target} Clans erfolgreich · ${attempted} Anfragen · ${Math.floor(seconds/60)} Min. ${seconds%60} Sek.`;
+   worldStatus.textContent=`${detail} · ${concurrency??4} parallel · ${received} von ${eligible??target} Clans erfolgreich · ${attempted} Anfragen · ${Math.floor(seconds/60)} Min. ${seconds%60} Sek.`;
   }
   if(!board)return;
   boardStatus.textContent=`Ranglistenstand: ${formatTime(board.finishedAt)} · ${board.withAverage} von ${board.eligible} Clans gewertet`;
