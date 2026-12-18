@@ -20,6 +20,7 @@ function cardBattleDay(date){
 }
 
 const knownTypes=new Set(['riverRacePvP','riverRaceDuel','riverRaceDuelColosseum','boatBattle']);
+const statsRevision=2;
 
 function battleDate(time){
  const match=typeof time==='string'&&time.match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(\.\d+)?Z$/);
@@ -27,6 +28,15 @@ function battleDate(time){
  const [,year,month,day,hour,minute,second,fraction='']=match;
  const date=new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}${fraction}Z`);
  return Number.isFinite(date.getTime())?cardBattleDay(date):null;
+}
+
+function scoreRound(player,opponent,type){
+ const cards=[...new Set(player?.cards?.map(card=>card.id)??[])];
+ if(cards.length!==8||cards.some(id=>!Number.isInteger(id))||
+    !Number.isInteger(player?.crowns)||!Number.isInteger(opponent?.crowns))return {excluded:type};
+ const outcome=Math.sign(player.crowns-opponent.crowns);
+ if(type!=='riverRacePvP'&&outcome===0)return {excluded:type};
+ return {cards,outcome};
 }
 
 export function parseWarCards(log,playerTag,day){
@@ -38,14 +48,18 @@ export function parseWarCards(log,playerTag,day){
   const opponent=battle.opponent?.[0];
   if(!player||!opponent?.tag)continue;
   const id=[playerTag,battle.battleTime,battle.type,opponent.tag].join(':');
-  const cards=[...new Set(player.cards?.map(card=>card.id)??[])];
-  if(battle.type!=='riverRacePvP'||cards.length!==8||cards.some(id=>!Number.isInteger(id))||
-     !Number.isInteger(player.crowns)||!Number.isInteger(opponent.crowns)){
+  if(battle.type==='riverRacePvP'){
+   battles[id]=scoreRound(player,opponent,battle.type);
+  }else if(battle.type==='riverRaceDuel'||battle.type==='riverRaceDuelColosseum'){
+   const rounds=player.rounds,opponentRounds=opponent.rounds;
+   if(!Array.isArray(rounds)||![2,3].includes(rounds.length)||rounds.length!==opponentRounds?.length){
+    battles[id]={excluded:battle.type};
+    continue;
+   }
+   battles[id]={rounds:rounds.map((round,index)=>scoreRound(round,opponentRounds[index],battle.type))};
+  }else{
    battles[id]={excluded:battle.type};
-   continue;
   }
-  const outcome=Math.sign(player.crowns-opponent.crowns);
-  battles[id]={cards,outcome};
  }
  return battles;
 }
@@ -57,7 +71,7 @@ function battlesInDay(battles,day){
 export function summarizeWarCards(day,catalog){
  const counts=new Map(catalog.map(card=>[card.id,{...card,used:0,wins:0,losses:0,draws:0}]));
  let games=0,excluded=0;
- for(const battle of Object.values(day.battles)){
+ for(const battle of Object.values(day.battles).flatMap(entry=>entry.rounds??[entry])){
   if(battle.excluded){excluded++;continue;}
   games++;
   for(const id of battle.cards){
@@ -70,7 +84,7 @@ export function summarizeWarCards(day,catalog){
   }
  }
  return {updatedAt:day.updatedAt,players:day.players,rosterSize:day.rosterSize,games,excluded,
-  cards:[...counts.values()].sort((a,b)=>b.used-a.used||a.name.localeCompare(b.name))};
+  cards:[...counts.values()].sort((a,b)=>Number(b.used>0)-Number(a.used>0)||b.wins*a.used-a.wins*b.used||b.used-a.used||a.name.localeCompare(b.name))};
 }
 
 export function warCardSlot(now){
@@ -105,7 +119,7 @@ export function warCardStats(storage,api){
   try{
    const state=await readState();
    const existing=state.days[day]??{battles:{}};
-   if(existing.slot===slot)return;
+   if(existing.slot===slot&&existing.revision===statsRevision)return;
    const roster=await api('clans/%2322QJG0/members?limit=50');
    if(!Array.isArray(roster.items)||roster.paging?.cursors?.after)throw Error('Clanmitgliederliste unvollständig.');
    const players=[...new Set(roster.items.map(member=>member.tag))];
@@ -128,7 +142,7 @@ export function warCardStats(storage,api){
      state.catalog=(cards.items??[]).map(card=>({id:card.id,name:card.name??'Karte',image:cardIcon(card)}));
     }catch(error){console.warn('Clankrieg-Kartenkatalog:',error.message);}
    }
-   state.days[day]={slot,battles,players:received,rosterSize:players.length,updatedAt:new Date().toISOString()};
+   state.days[day]={slot,revision:statsRevision,battles,players:received,rosterSize:players.length,updatedAt:new Date().toISOString()};
    state.days=Object.fromEntries(Object.entries(state.days).sort(([a],[b])=>b.localeCompare(a)).slice(0,7));
    await storage.write(key,state);
   }finally{running=false;}
