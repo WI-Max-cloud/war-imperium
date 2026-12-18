@@ -3,7 +3,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {raceSummary} from './current-race.mjs';
 import {germanyLocation} from './war-trophy-ranks.mjs';
 
-export async function probeDailyWarGermany(api,{pause=()=>delay(2000)}={}){
+export async function germanLegendaryTwoTags(api){
  const location = await germanyLocation(api);
  if(!location)throw Error('Deutschland fehlt in der Ortsliste.');
  const clans = new Set(), cursors = new Set();
@@ -20,9 +20,14 @@ export async function probeDailyWarGermany(api,{pause=()=>delay(2000)}={}){
   cursors.add(cursor);
  }while(cursor);
 
+ return [...clans];
+}
+
+export async function probeDailyWarGermany(api,{pause=()=>delay(2000)}={}){
+ const clans=await germanLegendaryTwoTags(api);
  const startedAt = new Date();
  const rows=[];
- const result = {eligible:clans.size,attempted:0,received:0,withAverage:0,failed:0,rateLimited:false};
+ const result = {eligible:clans.length,attempted:0,received:0,withAverage:0,failed:0,rateLimited:false};
  for(const tag of clans){
   if(result.attempted)await pause();
   result.attempted++;

@@ -1,6 +1,5 @@
 import {setTimeout as delay} from 'node:timers/promises';
 
-const storageKey='world-war-benchmark-10';
 const target=1000;
 const batchSize=10;
 const batchPause=750;
@@ -20,10 +19,10 @@ async function worldTags(api){
  return [...tags].slice(0,target);
 }
 
-export async function benchmarkWorldWar(api,progress,{pause=()=>delay(batchPause)}={}){
- const tags=await worldTags(api);
+export async function benchmarkWorldWar(api,progress,{pause=()=>delay(batchPause),loadTags=worldTags}={}){
+ const tags=await loadTags(api);
  progress.eligible=tags.length;
- if(!tags.length)throw Error('Keine gültigen Clan-Tags in der Weltrangliste.');
+ if(!tags.length)throw Error('Keine gültigen Clan-Tags in der Rangliste.');
  for(let index=0;index<tags.length;index+=batchSize){
   if(index)await pause();
   const batch=tags.slice(index,index+batchSize);
@@ -42,7 +41,7 @@ export async function benchmarkWorldWar(api,progress,{pause=()=>delay(batchPause
  }
 }
 
-export function worldWarBenchmark(storage,api){
+export function worldWarBenchmark(storage,api,{storageKey='world-war-benchmark-10',loadTags}={}){
  let state=null, running=false;
  async function read(){
   const saved=state??await storage.read(storageKey,null);
@@ -58,15 +57,15 @@ export function worldWarBenchmark(storage,api){
    state={status:'running',target,concurrency:batchSize,eligible:null,attempted:0,received:0,failed:0,rateLimited:false,startedAt:new Date().toISOString()};
    await storage.write(storageKey,state);
    try{
-    await benchmarkWorldWar(api,state);
+    await benchmarkWorldWar(api,state,{loadTags});
     state.status=state.rateLimited?'rate-limited':'completed';
    }catch(error){
     state.status='failed';
-    console.warn('Weltweiter Clan-API-Test:',error.message);
+    console.warn('Clan-API-Test:',error.message);
    }
    state.finishedAt=new Date().toISOString();
    await storage.write(storageKey,state);
-   console.log('Weltweiter Clan-API-Test:',await read());
+   console.log('Clan-API-Test:',await read());
   }finally{running=false;}
  }
  return {read,start};
