@@ -147,6 +147,13 @@ test('Online-Zugang und HTTPS-Ursprung werden geprüft',()=>{
  assert.equal(authorized(undefined,{}),true);
  assert.equal(sameOrigin({headers:{origin:'https://example.onrender.com',host:'internal'}},env),true);
  assert.equal(sameOrigin({headers:{origin:'https://foreign.example'}},env),false);
+ const render={RENDER:'true',RENDER_EXTERNAL_URL:'https://war-imperium.onrender.com'};
+ for(const host of ['war-imperium.de','www.war-imperium.de']){
+  assert.equal(sameOrigin({headers:{host,origin:`https://${host}`}},render),true);
+  assert.equal(sameOrigin({headers:{host,origin:`http://${host}`}},render),false);
+  assert.equal(sameOrigin({headers:{host,origin:'https://foreign.example'}},render),false);
+ }
+ assert.equal(sameOrigin({headers:{host:'foreign.example',origin:'https://foreign.example'}},render),false);
 });
 test('Render startet ohne dauerhafte Speicherung nicht; Teilkonfiguration wird abgelehnt',()=>{
  const directory=new URL('./data/',import.meta.url);

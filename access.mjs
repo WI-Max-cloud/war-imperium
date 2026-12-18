@@ -16,5 +16,10 @@ export function publicRoute(method,path){return method==='GET'&&(/^\/grand-duel-
 export function sameOrigin(req,env=process.env){
  if(!req.headers.origin)return true;
  const expected=env.PUBLIC_ORIGIN||env.RENDER_EXTERNAL_URL||`http://${req.headers.host}`;
- try{return new URL(req.headers.origin).origin===new URL(expected).origin;}catch{return false;}
+ try{
+  const origin=new URL(req.headers.origin).origin;
+  if(origin===new URL(expected).origin)return true;
+  const host=req.headers.host?.toLowerCase();
+  return env.RENDER==='true'&&['war-imperium.de','www.war-imperium.de'].includes(host)&&origin===`https://${host}`;
+ }catch{return false;}
 }
