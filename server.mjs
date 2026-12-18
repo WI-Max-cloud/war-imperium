@@ -1,4 +1,3 @@
-import {createHash,timingSafeEqual} from 'node:crypto';
 import {worldWarBenchmark,worldWarBenchmarkSeries} from './probe-world-war.mjs';
 import {dailyWarGermany,germanLegendaryTwoTags} from './probe-daily-war-de.mjs';
 import {warTrophyRanks} from './war-trophy-ranks.mjs';
@@ -80,13 +79,6 @@ export const server=http.createServer(async(req,res)=>{
  if(req.method==='POST'&&requestUrl.pathname==='/api/war-average-capture'){
   if(!recordingAuthorized(req.headers.authorization,process.env.WAR_RECORDING_TOKEN))return send(403,{error:'Not allowed'});
   const result=await warAverage.capture();return send(result.status==='partial'?503:200,result);
- }
- if(req.method==='GET'&&req.url==='/api/world-war-benchmark-series-result'){
-  const authorization=req.headers.authorization;
-  const key=typeof authorization==='string'&&authorization.startsWith('Bearer ')?authorization.slice(7):'';
-  const hash=createHash('sha256').update(key).digest();
-  if(!timingSafeEqual(hash,Buffer.from('79d0661b6ba14c2450e960dfca9b70b638bd0822c439f2d44ea4cb7ad0b6aa51','hex')))return send(403,{error:'Anfrage nicht erlaubt'});
-  return send(200,await worldBenchmarkSeries.read());
  }
  if(req.method==='GET'&&req.url==='/health')return send(200,{status:'ok'});
  const role=sessionRole(req.headers.cookie)||(!process.env.APP_PASSWORD?accessRole(undefined):null)||'guest';
