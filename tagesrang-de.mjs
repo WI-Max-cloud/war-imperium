@@ -67,3 +67,44 @@ async function load(){
 }
 load();
 setInterval(()=>{if(!document.hidden)load();},15000);
+
+async function loadWarCards(){
+ const status=document.getElementById('war-card-status');
+ try{
+  const response=await fetch('/api/war-card-stats');
+  if(!response.ok)throw Error('Kartenstatistik konnte nicht geladen werden.');
+  const {day,stats,running}=await response.json();
+  if(!stats){
+   status.textContent=running?'Kampfverläufe werden abgerufen.':'Für diesen Kampftag sind noch keine Kartenstatistiken gespeichert.';
+   document.getElementById('war-card-table').replaceChildren();
+   return;
+  }
+  status.textContent=`${day} · Stand ${formatTime(stats.updatedAt)} · ${stats.players}/${stats.rosterSize} Spieler abgerufen · ${stats.games} Einzelspiele ausgewertet · ${stats.excluded} Einträge ohne eindeutige Einzelspielwertung${running?' · Abruf läuft':''}`;
+  const table=element('table');
+  table.className='war-card-table';
+  const heading=table.createTHead().insertRow();
+  for(const label of ['Karte','Einsätze / 200','Siege','Niederl.','Siegquote']){
+   const cell=element('th',label);
+   cell.scope='col';
+   heading.append(cell);
+  }
+  const body=table.createTBody();
+  for(const card of stats.cards){
+   const row=body.insertRow(),name=element('th');
+   name.scope='row';
+   if(card.image){
+    const image=element('img');
+    image.src=card.image;
+    image.alt='';
+    image.loading='lazy';
+    name.append(image);
+   }
+   name.append(document.createTextNode(card.name));
+   row.append(name);
+   for(const value of [card.used,card.wins,card.losses,card.used?formatAverage(card.wins/card.used*100)+' %':'—'])row.insertCell().textContent=value;
+  }
+  document.getElementById('war-card-table').replaceChildren(table);
+ }catch(error){status.textContent=error.message;}
+}
+loadWarCards();
+setInterval(()=>{if(!document.hidden)loadWarCards();},60000);

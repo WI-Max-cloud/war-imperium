@@ -1,0 +1,119 @@
+import {setTimeout as delay} from 'node:timers/promises';
+import {battleDateKey,berlinTime} from './war-average-recording.mjs';
+import {cardIcon} from './player-statistics.mjs';
+
+const tag='#22QJG0';
+const key='war-card-stats';
+const knownTypes=new Set(['riverRacePvP','riverRaceDuel','riverRaceDuelColosseum','boatBattle']);
+
+function battleDate(time){
+ const match=typeof time==='string'&&time.match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(\.\d+)?Z$/);
+ if(!match)return null;
+ const [,year,month,day,hour,minute,second,fraction='']=match;
+ const date=new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}${fraction}Z`);
+ return Number.isFinite(date.getTime())?battleDateKey(date):null;
+}
+
+export function parseWarCards(log,playerTag,day){
+ if(!Array.isArray(log))throw Error('Kampfverlauf fehlt.');
+ const battles={};
+ for(const battle of log){
+  if(!knownTypes.has(battle.type)||battleDate(battle.battleTime)!==day)continue;
+  const player=battle.team?.find(member=>member.tag===playerTag&&member.clan?.tag===tag);
+  const opponent=battle.opponent?.[0];
+  if(!player||!opponent?.tag)continue;
+  const id=[playerTag,battle.battleTime,battle.type,opponent.tag].join(':');
+  const cards=[...new Set(player.cards?.map(card=>card.id)??[])];
+  if(battle.type!=='riverRacePvP'||cards.length!==8||cards.some(id=>!Number.isInteger(id))||
+     !Number.isInteger(player.crowns)||!Number.isInteger(opponent.crowns)){
+   battles[id]={excluded:battle.type};
+   continue;
+  }
+  const outcome=Math.sign(player.crowns-opponent.crowns);
+  battles[id]={cards,outcome};
+ }
+ return battles;
+}
+
+export function summarizeWarCards(day,catalog){
+ const counts=new Map(catalog.map(card=>[card.id,{...card,used:0,wins:0,losses:0,draws:0}]));
+ let games=0,excluded=0;
+ for(const battle of Object.values(day.battles)){
+  if(battle.excluded){excluded++;continue;}
+  games++;
+  for(const id of battle.cards){
+   if(!counts.has(id))counts.set(id,{id,name:'Karte '+id,image:null,used:0,wins:0,losses:0,draws:0});
+   const card=counts.get(id);
+   card.used++;
+   if(battle.outcome===1)card.wins++;
+   else if(battle.outcome===-1)card.losses++;
+   else card.draws++;
+  }
+ }
+ return {updatedAt:day.updatedAt,players:day.players,rosterSize:day.rosterSize,games,excluded,
+  cards:[...counts.values()].sort((a,b)=>b.used-a.used||a.name.localeCompare(b.name))};
+}
+
+export function warCardSlot(now){
+ const {hour,minute}=berlinTime(now);
+ const previous=hour===12&&minute===2;
+ const day=battleDateKey(previous?new Date(now.getTime()-4*60000):now);
+ if(!day||(!previous&&minute!==0&&minute!==30&&!(hour===11&&minute===58)))return null;
+ return {day,slot:Math.floor(now.getTime()/60000)};
+}
+
+export function warCardStats(storage,api){
+ let running=false,lastSlot;
+ const readState=()=>storage.read(key,{catalog:[],days:{}});
+ async function read(){
+  const state=await readState();
+  const day=battleDateKey()??Object.keys(state.days).sort().at(-1);
+  return {day,running,stats:state.days[day]?summarizeWarCards(state.days[day],state.catalog):null};
+ }
+ async function collect({day,slot}){
+  if(running||lastSlot===slot)return;
+  running=true;
+  lastSlot=slot;
+  try{
+   const state=await readState();
+   const existing=state.days[day]??{battles:{}};
+   if(existing.slot===slot)return;
+   const roster=await api('clans/%2322QJG0/members?limit=50');
+   if(!Array.isArray(roster.items)||roster.paging?.cursors?.after)throw Error('Clanmitgliederliste unvollständig.');
+   const players=[...new Set(roster.items.map(member=>member.tag))];
+   const battles={...existing.battles};
+   let received=0;
+   for(let index=0;index<players.length;index+=5){
+    if(index)await delay(750);
+    const results=await Promise.allSettled(players.slice(index,index+5).map(async player=>
+     parseWarCards(await api('players/'+encodeURIComponent(player)+'/battlelog'),player,day)));
+    for(const result of results){
+     if(result.status!=='fulfilled')continue;
+     Object.assign(battles,result.value);
+     received++;
+    }
+    if(results.some(result=>/^API-(Limit erreicht|Zugriff verweigert)/.test(result.reason?.message??'')))break;
+   }
+   if(!state.catalog.length){
+    try{
+     const cards=await api('cards');
+     state.catalog=(cards.items??[]).map(card=>({id:card.id,name:card.name??'Karte',image:cardIcon(card)}));
+    }catch(error){console.warn('Clankrieg-Kartenkatalog:',error.message);}
+   }
+   state.days[day]={slot,battles,players:received,rosterSize:players.length,updatedAt:new Date().toISOString()};
+   state.days=Object.fromEntries(Object.entries(state.days).sort(([a],[b])=>b.localeCompare(a)).slice(0,7));
+   await storage.write(key,state);
+  }finally{running=false;}
+ }
+ function start(){
+  const tick=()=>{
+   const slot=warCardSlot(new Date());
+   if(slot)collect(slot).catch(error=>console.warn('Clankrieg-Kartenstatistik:',error.message));
+  };
+  tick();
+  const timer=setInterval(tick,10000);
+  timer.unref();
+  return ()=>clearInterval(timer);
+ }
+ return {read,start};
+}

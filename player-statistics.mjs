@@ -27,7 +27,7 @@ export function latestBattle(log,tag){
  const b=[...log].filter(b=>typeof b.battleTime==='string'&&b.team?.some(t=>t.tag===tag)).sort((a,b)=>b.battleTime.localeCompare(a.battleTime))[0];
  if(!b)return null;return {team:b.team.find(t=>t.tag===tag),time:b.battleTime,mode:b.gameMode?.name??b.type??'Unbekannter Modus'};
 }
-function cardIcon(c){const value=c.iconUrls?.medium??c.iconUrls?.large;try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='api-assets.clashroyale.com'?u.href:null;}catch{return null;}}
+export function cardIcon(c){const value=c.iconUrls?.medium??c.iconUrls?.large;try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='api-assets.clashroyale.com'?u.href:null;}catch{return null;}}
 export function summarizePlayer(p,catalog=null,now=new Date()){
  const items=Array.isArray(catalog?.items)?catalog.items:[];
  const card=c=>({image:cardIcon(c),id:c.id,name:c.name??'Karte',level:cardLevel(c,items),rarity:c.rarity??items.find(i=>i.id===c.id)?.rarity??null,evolutionLevel:c.evolutionLevel??null,starLevel:c.starLevel??null,elixirCost:c.elixirCost??null});
