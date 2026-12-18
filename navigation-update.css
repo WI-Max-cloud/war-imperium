@@ -172,15 +172,15 @@ button,.game-button{border-radius:3px}button:first-child,.actions>button:first-c
 
 .clan-rank-badges {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  max-width: 320px;
+  max-width: 640px;
   margin: 0 auto 24px;
   padding: 0;
   list-style: none;
 }
 .clan-rank-badges li {min-width: 0}
-.clan-rank-badges a {
+.clan-rank-badge {
   display: grid;
   justify-items: center;
   align-content: start;
@@ -203,11 +203,12 @@ button,.game-button{border-radius:3px}button:first-child,.actions>button:first-c
   aspect-ratio: 1;
   background: url('/clan-rank-badges.webp') var(--col, 0%) var(--row, 0%) / 300% 200% no-repeat;
 }
-.clan-rank-badges li:first-child {--col: 100%}
-.clan-rank-badges li:last-child {--row: 100%}
+.clan-rank-daily-world {--col: 50%}
+.clan-rank-war-de {--col: 100%}
+.clan-rank-war-world {--row: 100%}
 @media (max-width: 750px) {
   .arena-hero-copy:has(.clan-rank-badges) {padding-top: 185px}
-  .clan-rank-badges {max-width: 250px; gap: 9px 5px}
+  .clan-rank-badges {grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 300px; gap: 9px 5px}
   .clan-rank-art {width: min(100%, 82px)}
 }
 

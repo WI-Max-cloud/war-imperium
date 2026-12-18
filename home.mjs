@@ -11,7 +11,7 @@ if(document.querySelector('[data-family-tag]')){
  }catch{document.querySelectorAll('.family-stats-date').forEach(el=>el.textContent='Clandaten momentan nicht verfügbar.');}
 }
 
-const rankBadges=document.querySelectorAll('[data-war-trophy-rank]');
+const rankBadges=document.querySelectorAll('[data-clan-rank]');
 if(rankBadges.length){
  async function refreshRanks(){
   try{
@@ -19,7 +19,7 @@ if(rankBadges.length){
    if(!response.ok)return;
    const {ranks}=await response.json();
    for(const badge of rankBadges){
-    const rank=ranks[badge.dataset.warTrophyRank];
+    const rank=ranks[badge.dataset.clanRank];
     badge.textContent=Number.isSafeInteger(rank)?'#'+rank.toLocaleString('de-DE'):'—';
    }
   }catch{

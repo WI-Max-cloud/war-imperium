@@ -146,7 +146,18 @@ export const server=http.createServer(async(req,res)=>{
  if(req.method==='GET'&&req.url==='/api/ranked-members'){try{return send(200,await getRankedMembers(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/crown-rankings'){try{return send(200,await getCrownRankings(requestUrl.searchParams.get('clan')||'22QJG0'));}catch(error){if(error.status)return send(error.status,{error:error.message});throw error;}}
  if(req.method==='GET'&&req.url==='/api/tagesrang-de')return send(200,{germany:await dailyWarRanks.read(),world:await worldDailyWarRanks.read(),worldBenchmark:await worldBenchmark.read(),germanyBenchmark:await germanyBenchmark.read()});
- if(req.method==='GET'&&req.url==='/api/war-trophy-ranks')return send(200,await clanRanks.read());
+ if(req.method==='GET'&&req.url==='/api/war-trophy-ranks'){
+  const [trophies,germany,world]=await Promise.all([
+   clanRanks.read(),
+   dailyWarRanks.read().catch(()=>null),
+   worldDailyWarRanks.read().catch(()=>null)
+  ]);
+  return send(200,{...trophies,ranks:{
+   ...trophies.ranks,
+   'daily-de':germany?.board?.own?.rank??null,
+   'daily-world':world?.board?.own?.rank??null
+  }});
+ }
  if(req.method==='GET'&&req.url==='/api/family-stats')return send(200,await getFamilyStats());
  if(req.method==='GET'&&req.url==='/api/public-clan'){
 
