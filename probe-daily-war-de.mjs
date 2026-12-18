@@ -1,3 +1,4 @@
+import {battleDateKey} from './war-average-recording.mjs';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {raceSummary} from './current-race.mjs';
@@ -66,14 +67,18 @@ export function dailyWarRanking(storage,api,{key,loadTags,concurrency}){
  let running=null, snapshot=null;
  async function read(){
   snapshot??=await storage.read(key,{latest:null,board:null});
-  return {...snapshot,running:!!running};
+  const battleDate=battleDateKey();
+  const measured=Date.parse(snapshot.board?.startedAt);
+  const board=battleDate&&Number.isFinite(measured)&&battleDateKey(new Date(measured))===battleDate?snapshot.board:null;
+  return {...snapshot,board,battleDay:!!battleDate,running:!!running};
  }
  function refresh(slot){
+  if(!battleDateKey()||!battleDateKey(new Date(slot)))return Promise.resolve();
   if(running)return running;
   running=(async()=>{
    const saved=await read();
    if(saved.latest?.slot===slot)return;
-   let latest, board=saved.board;
+   let latest, board=snapshot.board;
    try{
     const result=await collectDailyWar(api,loadTags,{concurrency});
     latest={...result,slot,checkedAt:result.finishedAt};

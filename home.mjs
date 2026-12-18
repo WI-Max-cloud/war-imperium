@@ -20,6 +20,7 @@ if(rankBadges.length){
    const {ranks}=await response.json();
    for(const badge of rankBadges){
     const rank=ranks[badge.dataset.clanRank];
+    badge.hidden=badge.dataset.clanRank.startsWith('daily-')&&!Number.isSafeInteger(rank);
     badge.textContent=Number.isSafeInteger(rank)?'#'+rank.toLocaleString('de-DE'):'—';
    }
   }catch{

@@ -31,16 +31,17 @@ function tableFor(rows){
  return table;
 }
 
-function renderRanking(section,{latest,board,running}){
+function renderRanking(section,{latest,board,running,battleDay}){
  const status=section.querySelector('.daily-status');
  const own=section.querySelector('.daily-own');
  const frame=section.querySelector('.daily-table-frame');
  status.textContent=latest
   ? `Letzter Abruf: ${formatTime(latest.checkedAt)} · ${latest.error??`${latest.received} von ${latest.eligible} Clans abgerufen · ${latest.withAverage} gewertet`}`
   : 'Warte auf den ersten Abruf.';
- if(latest?.rateLimited)status.textContent+=' · API-Limit erreicht.';
+ if(!battleDay)status.textContent='Trainingsphase. Tagesränge werden am nächsten Kampftag wieder abgefragt.';
+ if(battleDay&&latest?.rateLimited)status.textContent+=' · API-Limit erreicht.';
  if(board&&board.finishedAt!==latest?.checkedAt)status.textContent+=' · Angezeigter Stand: '+formatTime(board.finishedAt)+'.';
- if(running)status.textContent+=' · Abruf läuft.';
+ if(battleDay&&running)status.textContent+=' · Abruf läuft.';
  const clan=board?.own;
  own.textContent=clan
   ? `Platz ${clan.rank} · ${formatAverage(clan.average)} Ø Punkte · ${clan.remaining??'—'} offen`
