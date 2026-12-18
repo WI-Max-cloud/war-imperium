@@ -76,7 +76,14 @@ async function inspectDuelSchema(){
   cards:Array.isArray(side?.cards)?side.cards.length:null,
   uniqueCards:Array.isArray(side?.cards)?new Set(side.cards.map(card=>card.id)).size:null,
   cardFields:Object.keys(side?.cards?.[0]??{}).sort(),
-  crowns:side?.crowns??null
+  crowns:side?.crowns??null,
+  rounds:Array.isArray(side?.rounds)?side.rounds.map(round=>({
+   fields:Object.keys(round??{}).sort(),
+   crowns:round?.crowns??null,
+   cards:Array.isArray(round?.cards)?round.cards.length:null,
+   kingTowerHitPoints:round?.kingTowerHitPoints??null,
+   princessTowersHitPoints:round?.princessTowersHitPoints??null
+  })):null
  });
  for(let i=0;i<roster.items.length;i+=5){
   const logs=await Promise.all(roster.items.slice(i,i+5).map(member=>api('players/'+encodeURIComponent(member.tag)+'/battlelog',true)));
