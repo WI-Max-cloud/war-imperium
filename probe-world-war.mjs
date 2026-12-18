@@ -19,13 +19,13 @@ async function worldTags(api){
  return [...tags].slice(0,target);
 }
 
-export async function benchmarkWorldWar(api,progress,{pause=()=>delay(batchPause),loadTags=worldTags}={}){
+export async function benchmarkWorldWar(api,progress,{pause=()=>delay(batchPause),loadTags=worldTags,concurrency=batchSize,maxFailures=Infinity}={}){
  const tags=await loadTags(api);
  progress.eligible=tags.length;
  if(!tags.length)throw Error('Keine gültigen Clan-Tags in der Rangliste.');
- for(let index=0;index<tags.length;index+=batchSize){
+ for(let index=0;index<tags.length;index+=concurrency){
   if(index)await pause();
-  const batch=tags.slice(index,index+batchSize);
+  const batch=tags.slice(index,index+concurrency);
   progress.attempted+=batch.length;
   const results=await Promise.allSettled(batch.map(async tag=>{
    const race=await api('clans/'+encodeURIComponent(tag)+'/currentriverrace');
@@ -38,6 +38,7 @@ export async function benchmarkWorldWar(api,progress,{pause=()=>delay(batchPause
    break;
   }
   if(results.some(result=>result.reason?.message?.startsWith('API-Zugriff verweigert')))throw Error('Clash-Royale-API verweigert den Zugriff.');
+  if(progress.failed>=maxFailures){progress.failureLimit=true;break;}
  }
 }
 
@@ -67,6 +68,39 @@ export function worldWarBenchmark(storage,api,{storageKey='world-war-benchmark-1
    await storage.write(storageKey,state);
    console.log('Clan-API-Test:',await read());
   }finally{running=false;}
+ }
+ return {read,start};
+}
+
+
+export function worldWarBenchmarkSeries(storage,api){
+ const key='world-war-benchmark-series-20-50-100';
+ let state=null;
+ async function read(){return state??await storage.read(key,null);}
+ async function start(){
+  if(await read())return;
+  state={status:'running',stages:[]};
+  await storage.write(key,state);
+  try{
+   const tags=await worldTags(api);
+   for(const concurrency of [20,50,100]){
+    const stage={concurrency,eligible:tags.length,attempted:0,received:0,failed:0,rateLimited:false};
+    state.stages.push(stage);
+    const started=Date.now();
+    await benchmarkWorldWar(api,stage,{concurrency,loadTags:async()=>tags,maxFailures:3});
+    stage.elapsedMs=Date.now()-started;
+    if(stage.rateLimited||stage.failureLimit){
+     state.status=stage.rateLimited?'rate-limited':'failure-limit';
+     break;
+    }
+    await storage.write(key,state);
+   }
+   if(state.status==='running')state.status='completed';
+  }catch(error){
+   state.status='failed';
+   console.warn('Clan-API-Testreihe:',error.message);
+  }
+  await storage.write(key,state);
  }
  return {read,start};
 }
