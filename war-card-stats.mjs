@@ -20,7 +20,7 @@ function cardBattleDay(date){
 }
 
 const knownTypes=new Set(['riverRacePvP','riverRaceDuel','riverRaceDuelColosseum','boatBattle']);
-const statsRevision=2;
+const statsRevision=3;
 
 function battleDate(time){
  const match=typeof time==='string'&&time.match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(\.\d+)?Z$/);
@@ -30,13 +30,26 @@ function battleDate(time){
  return Number.isFinite(date.getTime())?cardBattleDay(date):null;
 }
 
+const variantLabels={standard:'Standard',evolution:'Evolution',hero:'Held',unknown:'Variante nicht erfasst'};
+
+function playedVariant(card){
+ switch(card.evolutionLevel){
+  case undefined:
+  case 0:return 'standard';
+  case 1:return 'evolution';
+  case 2:return 'hero';
+  default:return 'unknown';
+ }
+}
+
 function scoreRound(player,opponent,type){
- const cards=[...new Set(player?.cards?.map(card=>card.id)??[])];
- if(cards.length!==8||cards.some(id=>!Number.isInteger(id))||
+ const deck=player?.cards;
+ if(!Array.isArray(deck)||deck.length!==8||new Set(deck.map(card=>card?.id)).size!==8||
+    deck.some(card=>!Number.isInteger(card?.id))||
     !Number.isInteger(player?.crowns)||!Number.isInteger(opponent?.crowns))return {excluded:type};
  const outcome=Math.sign(player.crowns-opponent.crowns);
  if(type!=='riverRacePvP'&&outcome===0)return {excluded:type};
- return {cards,outcome};
+ return {cards:deck.map(card=>({id:card.id,variant:playedVariant(card)})),outcome};
 }
 
 export function parseWarCards(log,playerTag,day){
@@ -69,14 +82,33 @@ function battlesInDay(battles,day){
 }
 
 export function summarizeWarCards(day,catalog){
- const counts=new Map(catalog.map(card=>[card.id,{...card,used:0,wins:0,losses:0,draws:0}]));
+ const definitions=new Map(catalog.map(card=>[card.id,card]));
+ const counts=new Map();
+ function rowFor(id,variant){
+  const key=id+':'+variant;
+  if(counts.has(key))return counts.get(key);
+  const card=definitions.get(id);
+  const row={
+   id,name:card?.name??'Karte '+id,
+   variant:variant==='standard'&&!card?.variants?.length?null:variantLabels[variant],
+   image:card?.images?.[variant]??card?.image??null,
+   used:0,wins:0,losses:0,draws:0
+  };
+  counts.set(key,row);
+  return row;
+ }
+ for(const card of catalog){
+  rowFor(card.id,'standard');
+  for(const variant of card.variants??[])rowFor(card.id,variant);
+ }
  let games=0,excluded=0;
  for(const battle of Object.values(day.battles).flatMap(entry=>entry.rounds??[entry])){
   if(battle.excluded){excluded++;continue;}
   games++;
-  for(const id of battle.cards){
-   if(!counts.has(id))counts.set(id,{id,name:'Karte '+id,image:null,used:0,wins:0,losses:0,draws:0});
-   const card=counts.get(id);
+  for(const entry of battle.cards){
+   const id=typeof entry==='number'?entry:entry.id;
+   const variant=typeof entry==='number'?'unknown':entry.variant;
+   const card=rowFor(id,variant);
    card.used++;
    if(battle.outcome===1)card.wins++;
    else if(battle.outcome===-1)card.losses++;
@@ -136,10 +168,23 @@ export function warCardStats(storage,api){
     }
     if(results.some(result=>/^API-(Limit erreicht|Zugriff verweigert)/.test(result.reason?.message??'')))break;
    }
-   if(!state.catalog.length){
+   if(!state.catalog.length||state.catalogRevision!==statsRevision){
     try{
      const cards=await api('cards');
-     state.catalog=(cards.items??[]).map(card=>({id:card.id,name:card.name??'Karte',image:cardIcon(card)}));
+     if(Array.isArray(cards.items)&&cards.items.length){
+      state.catalog=cards.items.map(card=>({
+       id:card.id,name:card.name??'Karte',image:cardIcon(card),
+       variants:[
+        ...(card.iconUrls?.evolutionMedium||[1,3].includes(card.maxEvolutionLevel)?['evolution']:[]),
+        ...(card.iconUrls?.heroMedium||[2,3].includes(card.maxEvolutionLevel)?['hero']:[])
+       ],
+       images:{
+        evolution:cardIcon({iconUrls:{medium:card.iconUrls?.evolutionMedium}}),
+        hero:cardIcon({iconUrls:{medium:card.iconUrls?.heroMedium}})
+       }
+      }));
+      state.catalogRevision=statsRevision;
+     }
     }catch(error){console.warn('Clankrieg-Kartenkatalog:',error.message);}
    }
    state.days[day]={slot,revision:statsRevision,battles,players:received,rosterSize:players.length,updatedAt:new Date().toISOString()};

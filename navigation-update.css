@@ -240,3 +240,4 @@ button,.game-button{border-radius:3px}button:first-child,.actions>button:first-c
 .daily-table-frame .war-card-table th:first-child {width: 34%; text-align: left; overflow-wrap: anywhere}
 .daily-table-frame .war-card-table th:nth-child(3) {width: auto}
 .war-card-table img {width: 30px; height: auto; margin-inline-end: 4px; vertical-align: middle}
+.war-card-table th small {display: block; color: #a9bed1; font-weight: 500}

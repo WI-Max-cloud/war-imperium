@@ -100,6 +100,7 @@ async function loadWarCards(){
     name.append(image);
    }
    name.append(document.createTextNode(card.name));
+   if(card.variant)name.append(element('small',card.variant));
    row.append(name);
    for(const value of [card.used,card.wins,card.losses,card.used?formatAverage(card.wins/card.used*100)+' %':'—'])row.insertCell().textContent=value;
   }
