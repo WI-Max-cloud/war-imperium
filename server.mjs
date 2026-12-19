@@ -1,3 +1,4 @@
+import {createHash,timingSafeEqual} from 'node:crypto';
 import {warCardStats} from './war-card-stats.mjs';
 import {worldWarBenchmark,worldWarBenchmarkSeries,worldTags} from './probe-world-war.mjs';
 import {dailyWarRanking,germanLegendaryTwoTags} from './probe-daily-war-de.mjs';
@@ -65,6 +66,36 @@ export async function api(path,absolute=false){
  if(!r.ok)throw Error(({403:'API-Zugriff verweigert: Schlüssel und freigegebene öffentliche IP prüfen.',429:'API-Limit erreicht. Später erneut versuchen.',503:'Clash-Royale-API vorübergehend nicht verfügbar.'})[r.status]||`API antwortet mit Status ${r.status}`);
  return r.json();
 }
+let cardVariantProbe;
+async function inspectCardVariants(){
+ const roster=await api('clans/%2322QJG0/members?limit=50',true);
+ const variants=new Map(),types=new Set();
+ const register=(card,source)=>{
+  if(!card)return;
+  const fields=Object.keys(card).filter(key=>/evol|hero/i.test(key)).sort();
+  const values=Object.fromEntries(fields.map(key=>[key,card[key]]));
+  const images=Object.keys(card.iconUrls??{}).sort();
+  const key=JSON.stringify({source,values,images});
+  if(!variants.has(key))variants.set(key,{source,values,images,count:0,examples:[]});
+  const found=variants.get(key);
+  found.count++;
+  if(found.examples.length<4&&!found.examples.includes(card.name))found.examples.push(card.name);
+ };
+ const members=roster.items.slice(0,20);
+ for(let i=0;i<members.length;i+=5){
+  const logs=await Promise.all(members.slice(i,i+5).map(member=>api('players/'+encodeURIComponent(member.tag)+'/battlelog',true)));
+  for(const log of logs)for(const battle of log){
+   if(!/^riverRace(PvP|Duel)/.test(battle.type))continue;
+   types.add(battle.type);
+   const side=battle.team?.[0];
+   for(const round of side?.rounds??[])for(const card of round.cards??[])register(card,'duel-round');
+   if(battle.type==='riverRacePvP')for(const card of side?.cards??[])register(card,'single');
+  }
+ }
+ const catalog=await api('cards',true);
+ for(const card of catalog.items??[])register(card,'catalog');
+ return {profiles:members.length,types:[...types],variants:[...variants.values()]};
+}
 export const server=http.createServer(async(req,res)=>{
  const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
  try{
@@ -82,6 +113,13 @@ export const server=http.createServer(async(req,res)=>{
  if(req.method==='POST'&&requestUrl.pathname==='/api/war-average-capture'){
   if(!recordingAuthorized(req.headers.authorization,process.env.WAR_RECORDING_TOKEN))return send(403,{error:'Not allowed'});
   const result=await warAverage.capture();return send(result.status==='partial'?503:200,result);
+ }
+ if(req.method==='GET'&&req.url==='/api/card-variant-probe'){
+  const authorization=req.headers.authorization;
+  const token=typeof authorization==='string'&&authorization.startsWith('Bearer ')?authorization.slice(7):'';
+  if(!timingSafeEqual(createHash('sha256').update(token).digest(),Buffer.from('3d11672ca7f8b6c2b429289f48182ee0251872a0d8cb54ef776d9875f900e0fd','hex')))return send(403,{error:'Anfrage nicht erlaubt'});
+  cardVariantProbe??=inspectCardVariants();
+  return send(200,await cardVariantProbe);
  }
  if(req.method==='GET'&&req.url==='/health')return send(200,{status:'ok'});
  const role=sessionRole(req.headers.cookie)||(!process.env.APP_PASSWORD?accessRole(undefined):null)||'guest';
