@@ -73,17 +73,19 @@ async function loadWarCards(){
  try{
   const response=await fetch('/api/war-card-stats');
   if(!response.ok)throw Error('Kartenstatistik konnte nicht geladen werden.');
-  const {day,stats,running}=await response.json();
+  const {day,stats,running,window:range}=await response.json();
   if(!stats){
    status.textContent=running?'Kampfverläufe werden abgerufen.':'Für diesen Kampftag sind noch keine Kartenstatistiken gespeichert.';
    document.getElementById('war-card-table').replaceChildren();
    return;
   }
-  status.textContent=`${day} · Stand ${formatTime(stats.updatedAt)} · ${stats.players}/${stats.rosterSize} Spieler abgerufen · ${stats.games} Einzelspiele ausgewertet · ${stats.excluded} Einträge ohne eindeutige Einzelspielwertung${running?' · Abruf läuft':''}`;
+  const period=range?`${formatTime(range.start)} bis ${formatTime(range.end)}`:day;
+  const checked=stats.updatedAt?`Stand ${formatTime(stats.updatedAt)} · ${stats.players}/${stats.rosterSize} Spieler abgerufen`:'Warte auf den ersten Abruf';
+  status.textContent=`${period} · ${checked} · ${stats.games} Einzelspiele ausgewertet · ${stats.excluded} Einträge ohne eindeutige Einzelspielwertung${running?' · Abruf läuft':''}`;
   const table=element('table');
   table.className='war-card-table';
   const heading=table.createTHead().insertRow();
-  for(const label of ['Karte','Einsätze / 200','Siege','Niederl.','Siegquote']){
+  for(const label of ['Karte',`Einsätze / ${range?.limit??200}`,'Siege','Niederl.','Siegquote']){
    const cell=element('th',label);
    cell.scope='col';
    heading.append(cell);
