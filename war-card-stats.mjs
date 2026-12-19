@@ -1,3 +1,4 @@
+import cwstatsSnapshot from './cwstats-card-history.json' with {type:'json'};
 import {setTimeout as delay} from 'node:timers/promises';
 import {battleDateKey,berlinTime} from './war-average-recording.mjs';
 import {cardIcon} from './player-statistics.mjs';
@@ -153,6 +154,26 @@ export function warCardStats(storage,api){
   const stats=saved?summarizeWarCards((day===testDay||day===weekendDay)?{...saved,battles:battlesInDay(saved.battles,day)}:saved,state.catalog):null;
   return {day,running,stats,window:day===weekendDay?{start:new Date(weekendStart).toISOString(),end:new Date(weekendEnd).toISOString(),limit:400}:null};
  }
+ async function readHistory(){
+  const [state,snapshot]=await Promise.all([
+   readState(),
+   storage.read('cwstats-card-history',cwstatsSnapshot)
+  ]);
+  const cards=snapshot?.cards??[];
+  const cardKey=card=>JSON.stringify([
+   card.name.toLowerCase().replace(/[^a-z0-9]/g,''),
+   card.variant??'Standard'
+  ]);
+  const rows=new Map(cards.map(card=>[cardKey(card),card]));
+  for(const card of summarizeWarCards({battles:{}},state.catalog).cards){
+   const key=cardKey(card);
+   const recorded=rows.get(key);
+   rows.set(key,recorded?{...recorded,name:card.name,variant:card.variant,image:card.image}:card);
+  }
+  return {...snapshot,cards:[...rows.values()].sort((a,b)=>
+   Number(b.used>0)-Number(a.used>0)||b.wins*a.used-a.wins*b.used||
+   b.used-a.used||a.name.localeCompare(b.name))};
+ }
  async function collect({day,slot}){
   if(running||lastSlot===slot)return;
   running=true;
@@ -219,5 +240,5 @@ export function warCardStats(storage,api){
   timer.unref();
   return ()=>clearInterval(timer);
  }
- return {read,start};
+ return {read,readHistory,start};
 }
