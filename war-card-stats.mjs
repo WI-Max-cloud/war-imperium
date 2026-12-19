@@ -148,7 +148,7 @@ export function warCardStats(storage,api){
  async function read(){
   const state=await readState();
   const now=new Date();
-  const day=cardBattleDay(now)??(now.getTime()>=weekendEnd&&now.getTime()<resumeRegular?weekendDay:Object.keys(state.days).sort().at(-1));
+  const day=cardBattleDay(now)??(now.getTime()>=weekendEnd&&now.getTime()<resumeRegular?weekendDay:Object.keys(state.days).filter(day=>day!==testDay||now.getTime()<weekendStart).sort().at(-1));
   const saved=state.days[day]??(day===weekendDay?{battles:{},players:0,rosterSize:0,updatedAt:null}:null);
   const stats=saved?summarizeWarCards((day===testDay||day===weekendDay)?{...saved,battles:battlesInDay(saved.battles,day)}:saved,state.catalog):null;
   return {day,running,stats,window:day===weekendDay?{start:new Date(weekendStart).toISOString(),end:new Date(weekendEnd).toISOString(),limit:400}:null};
@@ -159,6 +159,10 @@ export function warCardStats(storage,api){
   lastSlot=slot;
   try{
    const state=await readState();
+   if(day===weekendDay&&Object.hasOwn(state.days,testDay)){
+    delete state.days[testDay];
+    await storage.write(key,state);
+   }
    const existing=state.days[day]??{battles:{}};
    if(existing.slot===slot&&existing.revision===statsRevision)return;
    const roster=await api('clans/%2322QJG0/members?limit=50');
