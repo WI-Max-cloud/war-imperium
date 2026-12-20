@@ -65,3 +65,18 @@ test('Abmeldungen lassen nur aus der eigenen Liga nachrücken und ändern keine 
  assert.equal(state.seeds[3].player.id,'a5');
  assert.equal(finalsPreview(standings,['b1']).ready,false);
 });
+
+test('Im 6/5/3-Format trifft Liga 2 Platz 1 in Spiel 7 auf Liga 3 Platz 3',()=>{
+ const standings=leagues();
+ standings.leagues=[6,5,3].map((finals,index)=>({
+  id:index+1,rules:{finals},players:Array.from({length:finals},(_,rank)=>({
+   id:`${index+1}-${rank+1}`,name:`Spieler ${rank+1}`
+  }))
+ }));
+ const preview=finalsPreview(standings);
+ assert.equal(preview.slots.length,14);
+ const state=updateFinals(null,{action:'start',revision:0,leagueRevision:7,allowUnfinished:true},standings);
+ const matches=resolveFinals(state).matches;
+ assert.deepEqual([matches[6].home.id,matches[6].away.id],['2-1','3-3']);
+ assert.equal(matches[2].home.id,'3-2');
+});

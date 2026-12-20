@@ -14,6 +14,12 @@ export function buildFinals(slots,legacyDefinitions){
  }
  reduceLower(1);
  if(!upperPool[0]||!lowerPool[0])throw Object.assign(Error('Mindestens zwei Finals-Teilnehmer und ein Upper-Bracket-Teilnehmer sind erforderlich.'),{status:400});
+ // In the 6/5/3 format, the top Liga 2 seed opens against the third Liga 3 seed.
+ const gameThree=definitions[2],gameSeven=definitions[6];
+ if(upper.length===6&&lower.length===8&&gameThree?.home==='L2-1'&&
+    gameSeven?.home==='L3-2'&&gameSeven.away==='L3-3'){
+  [gameThree.home,gameSeven.home]=[gameSeven.home,gameThree.home];
+ }
  const final=match(upperPool[0],lowerPool[0],'final','Grand Finals',1),finalMatchId=id;
  match(upperPool[0],lowerPool[0],'final','Grand Finals Reset',2);return {definitions,finalMatchId,resetMatchId:id};
 }
