@@ -50,3 +50,18 @@ test('Start und Ergebnisse validieren Revision, Teilnehmer, Abhängigkeiten und 
  const changedLeagues=leagues();changedLeagues.leagues[0].players.reverse();assert.deepEqual(resolveFinals(state).matches[0].home,state.seeds[0].player);
  assert.throws(()=>updateFinals(state,{action:'start',revision:1,leagueRevision:7,allowUnfinished:true},changedLeagues),/bereits gestartet/);
 });
+
+test('Abmeldungen lassen nur aus der eigenen Liga nachrücken und ändern keine Seed-Schlüssel',()=>{
+ const standings=leagues();
+ standings.leagues[0].players.push({id:'a5',name:'Spieler A5'});
+ const draft={revision:2,exclusions:['a2']};
+ const preview=finalsPreview(standings,draft.exclusions);
+ assert.deepEqual(preview.slots.map(slot=>slot.player.id),['a1','a3','a4','a5','b1','c1']);
+ assert.equal(preview.slots[3].key,'L1-4');
+ assert.equal(preview.slots[3].rank,5);
+ const input={action:'start',revision:0,leagueRevision:7,allowUnfinished:true};
+ assert.throws(()=>updateFinals(null,input,standings,draft),{status:409});
+ const state=updateFinals(null,{...input,selectionRevision:2},standings,draft);
+ assert.equal(state.seeds[3].player.id,'a5');
+ assert.equal(finalsPreview(standings,['b1']).ready,false);
+});

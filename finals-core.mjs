@@ -1,10 +1,23 @@
 import {buildFinals} from './finals-builder.mjs';
 import {leagueStandings,scheduleLeague,leagueRules} from './league-core.mjs';
-export function finalsPreview(leagues){
- const slots=leagues.leagues.flatMap(league=>Array.from({length:leagueRules(league,leagues.leagues.length).finals},(_,index)=>{const rank=index+1,player=leagueStandings(league)[index];return {key:`L${league.id}-${rank}`,leagueId:league.id,rank,initialLosses:league.id===1?0:1,player:player?{id:player.id,name:player.name,tag:player.tag??''}:null};}));
+export function finalsPreview(leagues, exclusions=[]){
+ const excluded=new Set(exclusions);
+ const candidates=leagues.leagues.map(league=>({
+  leagueId:league.id,
+  players:leagueStandings(league).map((player,index)=>({id:player.id,name:player.name,tag:player.tag??'',rank:index+1}))
+ }));
+ const slots=candidates.flatMap(({leagueId,players},index)=>{
+  const available=players.filter(player=>!excluded.has(player.id));
+  const places=leagueRules(leagues.leagues[index],leagues.leagues.length).finals;
+  return Array.from({length:places},(_,i)=>{
+   const player=available[i];
+   return {key:`L${leagueId}-${i+1}`,leagueId,rank:player?.rank??i+1,initialLosses:leagueId===1?0:1,
+    player:player?{id:player.id,name:player.name,tag:player.tag}:null};
+  });
+ });
  const bracket=slots.length>=2?buildFinals(slots,finalsDefinitions):{definitions:[],finalMatchId:null,resetMatchId:null};
  const unfinished=leagues.leagues.some(l=>scheduleLeague(l).matches.some(m=>m.homeScore===null));
- return {slots,...bracket,leagueRevision:leagues.revision,unfinished,ready:slots.length>=2&&slots.every(s=>s.player)};
+ return {slots,candidates,exclusions,...bracket,leagueRevision:leagues.revision,unfinished,ready:slots.length>=2&&slots.every(s=>s.player)};
 }
 export const finalsDefinitions=[
  {id:1,title:'Upper Semis',branch:'upper',home:'L1-1',away:'L1-4'},
@@ -40,13 +53,14 @@ function descendants(id,state){
  }
  return [...affected];
 }
-export function updateFinals(current,input,leagues){
+export function updateFinals(current,input,leagues,draft={revision:0,exclusions:[]}){
  const fail=(message,status=400)=>{const error=Error(message);error.status=status;throw error;};
  if(!input||!['start','result','clearResult'].includes(input.action))fail('Ungültige Finals-Aktion.');
  if(input.revision!==(current?.revision??0))fail('Die Finals wurden inzwischen geändert. Bitte neu laden.',409);
  if(input.action==='start'){
   if(current)fail('Die Finals wurden bereits gestartet.',409);
-  const preview=finalsPreview(leagues);
+  if((input.selectionRevision??0)!==draft.revision)fail('Die Teilnahmeauswahl wurde geändert. Bitte neu laden.',409);
+  const preview=finalsPreview(leagues,draft.exclusions);
   if(input.leagueRevision!==preview.leagueRevision)fail('Die Ligatabellen wurden geändert. Bitte neu laden.',409);
   if(!preview.ready)fail('Es fehlen Teilnehmer für die eingestellten Finals-Plätze in den Ligen.');
   if(new Set(preview.slots.map(s=>s.player.id)).size!==preview.slots.length)fail('Alle Finalsplätze müssen mit unterschiedlichen Spielern besetzt sein.');

@@ -127,7 +127,7 @@ export const server=http.createServer(async(req,res)=>{
   let body='';for await(const chunk of req){body+=chunk;if(body.length>4096)return send(413,{error:'Anfrage zu groß'});}
   let input;try{input=JSON.parse(body);}catch{return send(400,{error:'Ungültige Eingabe'});}
   if(tournamentCatalogBusy)return send(409,{error:'Speicherung läuft. Bitte erneut versuchen.'});tournamentCatalogBusy=true;
-  try{let next;try{next=updateTournaments(await storage.read('tournaments',defaultTournaments()),input);}catch(e){if(e.status)return send(e.status,{error:e.message});throw e;}await storage.write('tournaments',next);if(input.action==='delete'){const deletedStorage=tournamentStorage(storage,input.id);await deletedStorage.remove('leagues');await deletedStorage.remove('finals');}return send(200,{role,...next});}finally{tournamentCatalogBusy=false;}
+  try{let next;try{next=updateTournaments(await storage.read('tournaments',defaultTournaments()),input);}catch(e){if(e.status)return send(e.status,{error:e.message});throw e;}await storage.write('tournaments',next);if(input.action==='delete'){const deletedStorage=tournamentStorage(storage,input.id);await deletedStorage.remove('leagues');await deletedStorage.remove('finals');await deletedStorage.remove('finals-selection');}return send(200,{role,...next});}finally{tournamentCatalogBusy=false;}
  }
  let tournament;
  if(tournamentPath){tournament=(await storage.read('tournaments',defaultTournaments())).tournaments.find(t=>t.id===selectedTournament);if(!tournament)return send(404,{error:'Turnier nicht gefunden'});if(req.method==='POST'&&tournament.archived)return send(403,{error:'Dieses Turnier ist archiviert. Ein Admin muss es zuerst wieder aktivieren.'});}
@@ -192,7 +192,11 @@ export const server=http.createServer(async(req,res)=>{
   try{const profiles=await storage.read('member-profiles',{});profiles[input.tag]={joinedOn:input.joinedOn,updatedAt:new Date().toISOString(),source:'manual'};await storage.write('member-profiles',profiles);return send(200,{profile:profiles[input.tag]});}finally{membershipBusy=false;}
  }
  if(req.method==='GET'&&req.url==='/api/finals'){
-  const state=await selectedStorage.read('finals',null);return send(200,{role,tournament,state,view:resolveFinals(state),preview:finalsPreview(await selectedStorage.read('leagues',emptyLeagues(tournament?.config)))});
+  const state=await selectedStorage.read('finals',null);
+  const draft=await selectedStorage.read('finals-selection',{revision:0,exclusions:[]});
+  const preview=finalsPreview(await selectedStorage.read('leagues',emptyLeagues(tournament?.config)),draft.exclusions);
+  const {candidates,exclusions,...publicPreview}=preview;
+  return send(200,{role,tournament,state,view:resolveFinals(state),preview:role==='admin'?preview:publicPreview,selectionRevision:draft.revision});
  }
  if(req.method==='POST'&&req.url==='/api/finals'){
   if(!sameOrigin(req)||req.headers['x-war-imperium']!=='local')return send(403,{error:'Anfrage nicht erlaubt'});
@@ -201,8 +205,23 @@ export const server=http.createServer(async(req,res)=>{
   if(role!=='admin'&&input?.action!=='result')return send(403,{error:'Mit diesem Zugang können nur Ergebnisse eingetragen oder geändert werden.'});
   if(finalsBusy)return send(409,{error:'Speicherung läuft. Bitte erneut versuchen.'});finalsBusy=true;
   try{
-   const current=await selectedStorage.read('finals',null);let next;
-   try{next=updateFinals(current,input,await selectedStorage.read('leagues',emptyLeagues(tournament?.config)));}catch(e){if(e.status)return send(e.status,{error:e.message});throw e;}
+   const current=await selectedStorage.read('finals',null);
+   const leagues=await selectedStorage.read('leagues',emptyLeagues(tournament?.config));
+   const draft=await selectedStorage.read('finals-selection',{revision:0,exclusions:[]});
+   if(input.action==='participation'){
+    if(current||input.selectionRevision!==draft.revision||input.leagueRevision!==leagues.revision)return send(409,{error:'Finals oder Ligastand wurden geändert. Bitte neu laden.'});
+    const {candidates}=finalsPreview(leagues,draft.exclusions);
+    if(typeof input.participates!=='boolean'||!candidates.some(l=>l.players.some(p=>p.id===input.playerId)))return send(400,{error:'Ungültige Teilnahmeauswahl.'});
+    const exclusions=new Set(draft.exclusions);
+    if(input.participates)exclusions.delete(input.playerId);
+    else exclusions.add(input.playerId);
+    const selectionRevision=draft.revision+1;
+    const updated=[...exclusions];
+    await selectedStorage.write('finals-selection',{revision:selectionRevision,exclusions:updated});
+    return send(200,{preview:finalsPreview(leagues,updated),selectionRevision});
+   }
+   let next;
+   try{next=updateFinals(current,input,leagues,draft);}catch(e){if(e.status)return send(e.status,{error:e.message});throw e;}
    await selectedStorage.write('finals',next);return send(200,{role,tournament,state:next,view:resolveFinals(next)});
   }finally{finalsBusy=false;}
  }

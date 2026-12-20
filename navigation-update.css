@@ -241,3 +241,55 @@ button,.game-button{border-radius:3px}button:first-child,.actions>button:first-c
 .daily-table-frame .war-card-table th:nth-child(3) {width: auto}
 .war-card-table img {width: 30px; height: auto; margin-inline-end: 4px; vertical-align: middle}
 .war-card-table th small {display: block; color: #a9bed1; font-weight: 500}
+
+/* The bracket scrolls independently of the surrounding page. */
+.arena-stage {min-width:0}
+.arena-stage .finals-scroll {overflow-x:auto;overscroll-behavior-inline:contain}
+.arena-stage .finals-graph.arena-graph {
+ display:block;
+ min-width:0;
+ margin:0;
+ padding:0;
+ background:repeating-linear-gradient(130deg,#ffffff06 0 20px,transparent 20px 70px),linear-gradient(130deg,#0d1635,#14346b);
+}
+.arena-stage .arena-graph .arena-match {
+ position:absolute;
+ width:244px;
+ margin:0;
+ border:0!important;
+ border-radius:0;
+ box-shadow:none;
+ overflow:visible;
+ background:transparent;
+}
+.arena-stage .arena-match h4 {padding:2px 0;color:#fff;background:none;border:0}
+.arena-stage .arena-match .finals-player {padding:0;gap:3px;border:0;margin:3px 0;background:none}
+.arena-stage .arena-player-label {
+ flex:1;
+ padding:0 7px;
+ min-height:28px;
+ background:#205fc6;
+ border-radius:5px;
+}
+.arena-stage .finals-player:nth-of-type(2) .arena-player-label {background:#9f2855}
+.arena-stage .arena-player-label img {display:none}
+.arena-stage .arena-player-label strong {white-space:nowrap;color:#fff}
+.arena-stage .arena-match .match-number {
+ display:grid;
+ place-items:center;
+ width:33px;
+ height:28px;
+ border-radius:5px;
+ color:#111a34;
+ background:#edf4ff;
+ font-size:16px;
+}
+.arena-stage .arena-check {display:none}
+.arena-stage .bracket-lane {position:absolute;left:22px;margin:0;color:#ffd078;font-size:17px}
+.arena-stage .arena-graph .bracket-lines path {stroke:#e2edff;stroke-width:1.5}
+.bracket-swipe {padding:0 18px;font-size:.85rem;color:#c7d7f0}
+.finals-overview summary {cursor:pointer;font-weight:700}
+.finals-participation-league {margin:.75rem 0}
+.finals-participation-player {display:flex;align-items:center;gap:.65rem;padding:.35rem 0}
+.finals-participation-player input {width:1.2rem;height:1.2rem;flex:none}
+.finals-participation-player small {margin-inline-start:auto;color:#a6e6fa}

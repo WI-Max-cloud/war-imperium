@@ -3,7 +3,7 @@ import {resolveFinals,finalsDefinitions} from './finals-core.mjs';
 const $=id=>document.getElementById(id);let data=null,busy=false,pathOpen=false,selectedPlayer=null,matchFilter='all',playerSearch='';
 const sourceLabel=source=>source.includes('-')?`Liga ${source.slice(1).split('-')[0]} · Platz ${source.split('-')[1]}`:`${source[0]==='W'?'Sieger':'Verlierer'} Spiel ${source.slice(1)}`;
 function node(tag,className,text){const element=document.createElement(tag);if(className)element.className=className;if(text!==undefined)element.textContent=text;return element;}
-function setBusy(value){busy=value;document.querySelectorAll('#finals-bracket button,#finals-bracket .finals-score,#refresh-finals').forEach(b=>b.disabled=value);$('start-finals').disabled=value||data?.role!=='admin'||!!data?.state||!data?.preview?.ready;}
+function setBusy(value){busy=value;document.querySelectorAll('#finals-bracket button,#finals-bracket .finals-score,#refresh-finals,#finals-participation input').forEach(b=>b.disabled=value);$('start-finals').disabled=value||data?.role!=='admin'||!!data?.state||!data?.preview?.ready;}
 async function load(){
  if(busy)return;setBusy(true);$('finals-status').textContent='Finals werden geladen …';
  try{const response=await fetch(tournamentUrl('/api/finals'));const result=await response.json();if(!response.ok)throw Error(result.error||'Laden fehlgeschlagen');data=result;render();$('finals-status').textContent='Stand geladen. Ergebnisse werden dauerhaft gespeichert.';}
@@ -12,7 +12,7 @@ async function load(){
 async function mutate(input){
  if(busy||!['admin','player','vice'].includes(data?.role))return false;setBusy(true);$('finals-status').textContent='Wird gespeichert …';
  try{
-  const payload={...input,revision:data.state?.revision??0};
+  const payload={...input,revision:data.state?.revision??0,selectionRevision:data.selectionRevision??0};
   const send=()=>fetch(tournamentUrl('/api/finals'),{method:'POST',headers:{'Content-Type':'application/json','X-War-Imperium':'local'},body:JSON.stringify(payload)});
   let response=await send(),result=await response.json();
   if(response.status===409&&result.error?.includes('Folgeergebnisse')){
@@ -45,6 +45,27 @@ function render(){
  const state=data.state,view=resolveFinals(state),admin=data.role==='admin';$('finals-admin-overview').hidden=!admin;$('finals-slots').replaceChildren();
  if(admin){$('seeds-title').textContent=state?'Festgelegte Finalsteilnehmer':'Teilnehmer nach aktuellem Ligastand';$('seed-note').textContent=state?'Start: '+new Date(state.startedAt).toLocaleString('de-DE'):'Vor dem Start die qualifizierten Plätze prüfen.';for(const seed of state?.seeds??data.preview.slots){const card=node('article','finals-slot');card.append(node('h3','',`Liga ${seed.leagueId} · Platz ${seed.rank}`),node('strong','',seed.player?.name??'Noch nicht besetzt'));$('finals-slots').append(card);}}
  $('start-finals').hidden=!!state||!admin||data.tournament?.archived;$('finals-bracket').replaceChildren();$('champion').hidden=true;$('finals-losses').hidden=true;
+ const participation=$('finals-participation');const expanded=new Set([...participation.querySelectorAll('details[open]')].map(list=>list.dataset.league));participation.replaceChildren();
+ if(admin&&!state&&!data.tournament?.archived){
+  const excluded=new Set(data.preview.exclusions);
+  const qualified=new Set(data.preview.slots.map(slot=>slot.player?.id));
+  for(const league of data.preview.candidates){
+   const list=node('details','finals-participation-league');list.dataset.league=league.leagueId;list.open=expanded.has(list.dataset.league);
+   list.append(node('summary','',`Teilnahme · Liga ${league.leagueId}`));
+   for(const player of league.players){
+    const label=node('label','finals-participation-player');
+    const checkbox=node('input');checkbox.type='checkbox';checkbox.checked=!excluded.has(player.id);
+    checkbox.onchange=async()=>{
+     const updated=await mutate({action:'participation',playerId:player.id,participates:checkbox.checked,leagueRevision:data.preview.leagueRevision});
+     if(!updated)checkbox.checked=!excluded.has(player.id);
+    };
+    label.append(checkbox,node('span','',`Platz ${player.rank} · ${player.name}`));
+    if(qualified.has(player.id))label.append(node('small','','Qualifiziert'));
+    list.append(label);
+   }
+   participation.append(list);
+  }
+ }
  const definitions=state?.definitions??data.preview.definitions??finalsDefinitions,resetId=state?.resetMatchId??data.preview.resetMatchId??9;
  const seedMap=new Map((state?.seeds??data.preview.slots).map(s=>[s.key,s.player]));
  const matches=state?view.matches:definitions.map(m=>({...m,home:seedMap.get(m.home)??null,away:seedMap.get(m.away)??null,homeSource:m.home,awaySource:m.away,active:m.id!==resetId,ready:false,homeScore:null,awayScore:null}));
@@ -54,12 +75,25 @@ function render(){
  const toggle=node('button','arena-path-toggle','Siegerweg');toggle.type='button';toggle.setAttribute('role','switch');toggle.setAttribute('aria-checked',String(pathOpen));toggle.setAttribute('aria-expanded',String(pathOpen));toggle.setAttribute('aria-controls','arena-winner-path');toggle.append(node('span','arena-switch'));toggle.onclick=()=>{pathOpen=!pathOpen;toggle.setAttribute('aria-checked',String(pathOpen));toggle.setAttribute('aria-expanded',String(pathOpen));shell.classList.toggle('path-open',pathOpen);sidebar.hidden=!pathOpen;};
  const refresh=node('button','arena-refresh','Aktualisieren');refresh.type='button';refresh.onclick=load;tools.append(filter,search,toggle,refresh);if(admin){const jpg=node('button','arena-jpg','Turnierbaum als JPG speichern');jpg.type='button';jpg.onclick=()=>exportBracket(matches,definitions,view.champion,jpg);tools.append(jpg);}section.append(tools);
  const shell=node('div','arena-shell'+(pathOpen?' path-open':'')),stage=node('div','arena-stage');stage.append(node('h3','arena-bracket-title','DOUBLE ELIMINATION TOURNAMENT BRACKET'));const graph=node('div','finals-graph arena-graph');graph.setAttribute('aria-label','Double-Elimination-Turnierbaum');
- const classic=definitions.length===9&&definitions[0]?.title==='Upper Semis';graph.classList.toggle('arena-classic',classic);
- const layout=bracketLayout(definitions);graph.style.setProperty('--rounds',layout.columns);const places={1:[2,2],2:[8,2],6:[5,3],3:[16,2],4:[22,2],5:[19,3],7:[19,4],8:[10,5],9:[19,5]};
- for(const match of matches){const card=matchCard(match);card.dataset.match=match.id;if(classic){const [row,column]=places[match.id];card.style.gridArea=row+' / '+column+' / span 5 / auto';}else{const p=layout.positions.find(p=>p.id===match.id);card.style.gridArea=p.row+' / '+p.column;}graph.append(card);}
- if(classic){for(const [branch,title,row] of [['upper','♛ OBERER TURNIERBAUM',5],['lower','⚔ UNTERER TURNIERBAUM',19]]){const lane=node('h3','arena-lane '+branch,title);lane.append(node('small','',branch==='upper'?'Siegerweg':'Verliererweg'));lane.style.gridArea=row+' / 1 / span 4 / auto';graph.append(lane);}}
- else{for(const lane of layout.lanes){const heading=node('h3','bracket-lane '+lane.branch,lane.title);heading.style.gridArea=lane.row+' / 1 / auto / -1';graph.append(heading);}}
- const scroll=node('div','finals-scroll');scroll.append(graph);stage.append(scroll);const sidebar=node('aside','arena-sidebar');sidebar.id='arena-winner-path';sidebar.hidden=!pathOpen;sidebar.setAttribute('aria-label','Siegerweg und Match-Historie');renderPath(sidebar,matches,view,seedMap);shell.append(stage,sidebar);section.append(shell);$('finals-bracket').append(section);observeGraph(graph,definitions,resetId);
+ const layout=bracketLayout(definitions);
+ graph.style.width=layout.width+'px';
+ graph.style.height=layout.height+'px';
+ for(const match of matches){
+  const card=matchCard(match),position=layout.positions.get(match.id);
+  card.dataset.match=match.id;
+  card.style.left=position.x+'px';
+  card.style.top=position.y+'px';
+  graph.append(card);
+ }
+ for(const lane of layout.lanes){
+  const heading=node('h3','bracket-lane',lane.title);
+  heading.style.top=lane.y+'px';
+  graph.append(heading);
+ }
+ const scroll=node('div','finals-scroll');scroll.tabIndex=0;
+ scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Turnierbaum · horizontal scrollbar');
+ stage.append(node('p','bracket-swipe','Seitlich wischen, um weitere Runden zu sehen.'));
+ scroll.append(graph);stage.append(scroll);const sidebar=node('aside','arena-sidebar');sidebar.id='arena-winner-path';sidebar.hidden=!pathOpen;sidebar.setAttribute('aria-label','Siegerweg und Match-Historie');renderPath(sidebar,matches,view,seedMap);shell.append(stage,sidebar);section.append(shell);$('finals-bracket').append(section);observeGraph(graph,definitions,resetId);
  function applyFilter(){for(const match of matches){const name=(match.home?.name??'')+' '+(match.away?.name??''),visible=(!playerSearch||name.toLocaleLowerCase('de').includes(playerSearch.toLocaleLowerCase('de')))&&(matchFilter==='all'||matchFilter==='open'&&match.active&&!match.winner||matchFilter==='played'&&!!match.winner);graph.querySelector('[data-match="'+match.id+'"]').classList.toggle('arena-muted',!visible);}}applyFilter();
 }
 function renderPath(sidebar,matches,view,seedMap){
@@ -73,44 +107,121 @@ function renderPath(sidebar,matches,view,seedMap){
  const route=node('div','arena-route');route.append(node('h4','','Weg ins Finale'));const steps=node('div');for(const m of history)steps.append(node('span','','S'+m.id));route.append(steps);sidebar.append(route);
 }
 
+const matchWidth=244, columnStep=304, rowStep=143, inset=22;
+
 function bracketLayout(definitions){
- const positions=[],lanes=[],rounds=new Map();let row=1,columns=1;
- for(const [branch,title] of [['upper','Upper Bracket'],['lower','Lower Bracket'],['final','Finale & Entscheidung']]){
-  const group=definitions.filter(m=>m.branch===branch);if(!group.length)continue;
-  lanes.push({branch,title,row});row++;
-  const counts=new Map();
-  for(const m of group){const prior=[m.home,m.away].filter(s=>!s.includes('-')).map(s=>rounds.get(Number(s.slice(1)))).filter(p=>p?.branch===branch);const column=m.round??(branch==='final'?group.indexOf(m)+1:1+Math.max(0,...prior.map(p=>p.column)));rounds.set(m.id,{branch,column});const index=counts.get(column)??0;counts.set(column,index+1);positions.push({id:m.id,column,row:row+index});columns=Math.max(columns,column);}
-  row+=Math.max(...counts.values());
+ const positions=new Map(),lanes=[];
+ let top=12,columns=0;
+ for(const [branch,title] of [['upper','Upper Bracket'],['lower','Lower Bracket']]){
+  const rounds=new Map();
+  for(const match of definitions.filter(m=>m.branch===branch)){
+   const predecessors=[match.home,match.away].map(source=>positions.get(Number(source.slice(1))));
+   const column=match.round??(1+Math.max(0,...predecessors.filter(p=>p?.branch===branch).map(p=>p.column)));
+   if(!rounds.has(column))rounds.set(column,[]);
+   rounds.get(column).push(match);
+   positions.set(match.id,{branch,column});
+  }
+  if(!rounds.size)continue;
+  lanes.push({title,y:top});
+  const height=Math.max(...[...rounds.values()].map(matches=>matches.length))*rowStep;
+  for(const [column,matches] of rounds){
+   columns=Math.max(columns,column);
+   matches.forEach((match,index)=>Object.assign(positions.get(match.id),{
+    x:inset+(column-1)*columnStep,
+    y:top+38+(index+.5)*height/matches.length-rowStep/2
+   }));
+  }
+  top+=height+48;
  }
- return {positions,lanes,columns,rows:row-1};
+ const grandFinal=definitions.find(match=>match.branch==='final');
+ const upperFinal=grandFinal&&positions.get(Number(grandFinal.home.slice(1)));
+ const finalY=upperFinal?.y??50;
+ for(const match of definitions.filter(m=>m.branch==='final')){
+  const column=++columns;
+  positions.set(match.id,{branch:'final',column,x:inset+(column-1)*columnStep,y:finalY});
+ }
+ return {positions,lanes,width:inset*2+Math.max(1,columns)*columnStep-(columnStep-matchWidth),height:Math.max(top,finalY+rowStep+10)};
 }
+
 async function exportBracket(matches,definitions,champion,button){
- if(data?.role!=='admin')return;button.disabled=true;let url;
+ if(data?.role!=='admin')return;
+ button.disabled=true;
+ let url;
  try{
-  const layout=bracketLayout(definitions),cw=380,gap=64,rh=180,pad=48,top=175;
-  const canvas=document.createElement('canvas');canvas.width=pad*2+layout.columns*(cw+gap)-gap;canvas.height=top+layout.rows*rh+90;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#031323';ctx.fillRect(0,0,canvas.width,canvas.height);
-  const text=(value,x,y,size=22,color='#e8f5ff',max=cw-32)=>{ctx.font=`${size>=26?'800':'600'} ${size}px system-ui`;ctx.fillStyle=color;const full=String(value),chars=Array.from(full);while(chars.length&&ctx.measureText(chars.join('')+(chars.length<Array.from(full).length?'…':'')).width>max)chars.pop();ctx.fillText(chars.join('')+(chars.length<Array.from(full).length?'…':''),x,y);};
-  ctx.fillStyle='#ef3046';ctx.fillRect(pad,36,90,5);text('WAR IMPERIUM · FINALS',pad,88,38,'#fff',canvas.width-pad*2);text(data.tournament?.name??'War Imperium Liga',pad,126,24,'#8cdeff',canvas.width-pad*2);text(new Date().toLocaleString('de-DE'),pad,157,18,'#a8bfd2',canvas.width-pad*2);
-  const rect=p=>({x:pad+(p.column-1)*(cw+gap),y:top+(p.row-1)*rh});
-  for(const p of layout.positions){const target=definitions.find(m=>m.id===p.id);if(target.title.includes('Reset'))continue;for(const [side,source] of [target.home,target.away].entries()){if(source.includes('-'))continue;const origin=definitions.find(m=>m.id===Number(source.slice(1)));if(origin?.branch!==target.branch)continue;const a=rect(layout.positions.find(p=>p.id===origin.id)),b=rect(p),x=a.x+cw,y=a.y+80,tx=b.x,ty=b.y+69+side*52;ctx.strokeStyle='#53ccef';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo((x+tx)/2,y);ctx.lineTo((x+tx)/2,ty);ctx.lineTo(tx,ty);ctx.stroke();}}
-  for(const lane of layout.lanes){const y=top+(lane.row-1)*rh;text(lane.title.toUpperCase(),pad,y+90,28,lane.branch==='lower'?'#ff8598':'#8cdeff',canvas.width-pad*2);ctx.strokeStyle='#25475f';ctx.beginPath();ctx.moveTo(pad,y+112);ctx.lineTo(canvas.width-pad,y+112);ctx.stroke();}
-  for(const p of layout.positions){const match=matches.find(m=>m.id===p.id),{x,y}=rect(p);ctx.fillStyle='#10283c';ctx.fillRect(x,y,cw,164);ctx.strokeStyle=match.winner?'#53ccef':'#36576e';ctx.strokeRect(x,y,cw,164);text(`SPIEL ${match.id} · ${match.title}`,x+16,y+28,18,'#8cdeff');for(const [i,side] of ['home','away'].entries()){const player=match[side],sy=y+65+i*52;text(player?.name??sourceLabel(match[side+'Source']),x+16,sy,22,player&&match.winner?.id===player.id?'#74dfa1':'#fff',cw-80);text(match[side+'Score']??'–',x+cw-48,sy,24);text(sourceLabel(match[side+'Source']),x+16,sy+20,14,'#9bb7cc',cw-35);}if(!match.active)text('Nur bei Bedarf',x+16,y+155,13,'#a8bfd2');}
-  text(champion?'CHAMPION · '+champion.name:'Blaue Linien: Sieger weiter · Herkunft der Spieler jeweils unter dem Namen.',pad,canvas.height-35,22,champion?'#ffd475':'#a8bfd2',canvas.width-pad*2);
+  const layout=bracketLayout(definitions),top=100,footer=50;
+  const canvas=document.createElement('canvas');
+  canvas.width=layout.width*2;
+  canvas.height=(top+layout.height+footer)*2;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(2,2);
+  const height=canvas.height/2;
+  const background=ctx.createLinearGradient(0,0,layout.width,height);
+  background.addColorStop(0,'#0d1635');background.addColorStop(1,'#14346b');
+  ctx.fillStyle=background;ctx.fillRect(0,0,layout.width,height);
+  ctx.strokeStyle='#ffffff08';ctx.lineWidth=28;
+  for(let x=-height;x<layout.width;x+=100){
+   ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+height,height);ctx.stroke();
+  }
+  function text(value,x,y,size,color,maxWidth){
+   const label=String(value);
+   ctx.font=`800 ${size}px system-ui`;
+   const chars=Array.from(label);
+   let shown=label;
+   while(chars.length&&ctx.measureText(shown).width>maxWidth){
+    chars.pop();shown=chars.join('')+'…';
+   }
+   ctx.fillStyle=color;
+   ctx.fillText(shown,x,y);
+  }
+  function rectangle(x,y,width,height,color){
+   ctx.beginPath();ctx.roundRect(x,y,width,height,6);
+   ctx.fillStyle=color;ctx.fill();
+  }
+  rectangle(inset,18,layout.width-inset*2,44,'#ffd078');
+  text('WAR IMPERIUM · KO-PHASE',inset+12,49,26,'#101c39',layout.width-inset*2-24);
+  text(data.tournament?.name??'War Imperium',inset,87,18,'#fff',layout.width-inset*2);
+  for(const lane of layout.lanes)text(lane.title.toUpperCase(),inset,top+lane.y+20,17,'#ffd078',matchWidth);
+  const resetId=data.state?.resetMatchId??data.preview.resetMatchId;
+  for(const match of definitions){
+   for(const [index,source] of bracketSources(match,resetId).entries()){
+    const origin=layout.positions.get(Number(source.slice(1))),target=layout.positions.get(match.id);
+    if(source.includes('-')||source[0]==='L'||!origin||origin.column>=target.column)continue;
+    const x=origin.x+matchWidth,y=top+origin.y+63,tx=target.x,ty=top+target.y+48+index*30,mid=tx-21;
+    ctx.strokeStyle='#e2edff';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(mid,y);ctx.lineTo(mid,ty);ctx.lineTo(tx,ty);ctx.stroke();
+   }
+  }
+  for(const match of matches){
+   const {x,y:positionY}=layout.positions.get(match.id),y=top+positionY;
+   text(`SPIEL ${match.id} · ${matchTitle(match)}`,x,y+23,14,'#fff',matchWidth);
+   for(const [index,side] of ['home','away'].entries()){
+    const rowY=y+32+index*31;
+    const label=match[side]?.name??(match.active?sourceLabel(match[side+'Source']):'Offen');
+    rectangle(x,rowY,matchWidth-36,28,index?'#9f2855':'#205fc6');
+    rectangle(x+matchWidth-33,rowY,33,28,'#edf4ff');
+    text(label,x+8,rowY+20,15,'#fff',matchWidth-51);
+    text(match[side+'Score']??'–',x+matchWidth-27,rowY+20,16,'#111a34',25);
+   }
+   if(!match.active)text('Nur bei Bedarf',x,y+110,13,'#c7d7f0',matchWidth);
+  }
+  if(champion)text('CHAMPION · '+champion.name,inset,height-18,22,'#ffd078',layout.width-inset*2);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));canvas.width=canvas.height=1;if(!blob)throw Error('Das Bild konnte nicht erstellt werden.');url=URL.createObjectURL(blob);
   const dialog=node('dialog','finals-jpg-dialog'),close=node('button','','Schließen'),link=node('a','finals-link','JPG herunterladen'),img=node('img');link.href=url;link.download='war-imperium-finals-'+new Date().toISOString().slice(0,10)+'.jpg';img.src=url;img.alt='Turnierbaum War Imperium Finals';close.onclick=()=>dialog.close();dialog.append(close,link,img);dialog.addEventListener('close',()=>{URL.revokeObjectURL(url);dialog.remove();},{once:true});document.body.append(dialog);dialog.showModal();
  }catch(error){if(url)URL.revokeObjectURL(url);$('finals-status').textContent=error.message;}finally{button.disabled=false;}
 }
+function bracketSources(match,resetId){
+ return match.id===resetId?['W'+(data.state?.finalMatchId??data.preview.finalMatchId)]:[match.home,match.away];
+}
 let graphObserver;
 function observeGraph(graph,definitions,resetId){
  graphObserver?.disconnect();const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.classList.add('bracket-lines');svg.setAttribute('aria-hidden','true');graph.prepend(svg);
- const draw=()=>{if(!graph.isConnected)return;svg.replaceChildren();if(matchMedia('(max-width:900px)').matches)return;const bounds=graph.getBoundingClientRect();svg.setAttribute('viewBox','0 0 '+graph.scrollWidth+' '+graph.scrollHeight);
-  for(const match of definitions){const sources=match.id===resetId?['W'+(data.state?.finalMatchId??data.preview.finalMatchId??8)]:[match.home,match.away];for(const [index,source] of sources.entries()){if(source.includes('-'))continue;const from=Number(source.slice(1)),origin=graph.querySelector('[data-match="'+from+'"]'),target=graph.querySelector('[data-match="'+match.id+'"]');if(!origin||!target)continue;const a=origin.getBoundingClientRect(),b=target.getBoundingClientRect(),drop=source[0]==='L';let d;const y=a.top-bounds.top+a.height/2,ty=b.top-bounds.top+b.height*(index?0.68:0.4);
+ const draw=()=>{if(!graph.isConnected)return;svg.replaceChildren();const bounds=graph.getBoundingClientRect();svg.setAttribute('viewBox','0 0 '+graph.scrollWidth+' '+graph.scrollHeight);
+  for(const match of definitions){const sources=bracketSources(match,resetId);for(const [index,source] of sources.entries()){if(source.includes('-')||source[0]==='L')continue;const from=Number(source.slice(1)),origin=graph.querySelector('[data-match="'+from+'"]'),target=graph.querySelector('[data-match="'+match.id+'"]');if(!origin||!target)continue;const a=origin.getBoundingClientRect(),b=target.getBoundingClientRect(),drop=source[0]==='L';let d;const y=a.top-bounds.top+a.height/2,ty=b.top-bounds.top+b.height*(index?0.68:0.4);
    if(b.left>=a.right){const x=a.right-bounds.left,tx=b.left-bounds.left,mid=x+(tx-x)/2;d='M '+x+' '+y+' H '+mid+' V '+ty+' H '+tx;}
    else{const x=a.left-bounds.left+a.width*(index?0.75:0.4),tx=b.left-bounds.left+b.width*(index?0.75:0.4),sy=a.bottom-bounds.top,ey=b.top-bounds.top;d='M '+x+' '+sy+' V '+(sy+ey)/2+' H '+tx+' V '+ey;}
    const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',d);path.classList.add(drop?'drop-line':match.branch==='lower'?'lower-line':'upper-line');svg.append(path);
   }}
- };graphObserver=new ResizeObserver(draw);graphObserver.observe(graph);graph.querySelectorAll('.finals-match').forEach(card=>graphObserver.observe(card));requestAnimationFrame(draw);
+ };graphObserver=new ResizeObserver(draw);graphObserver.observe(graph);requestAnimationFrame(draw);
 }
 
 $('start-finals').onclick=()=>{
