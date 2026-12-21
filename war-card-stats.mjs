@@ -146,10 +146,14 @@ export function warCardSlot(now){
 export function warCardStats(storage,api){
  let running=false,lastSlot;
  const readState=()=>storage.read(key,{catalog:[],days:{}});
- async function read(){
+ async function read(now=new Date()){
   const state=await readState();
-  const now=new Date();
-  const day=cardBattleDay(now)??(now.getTime()>=weekendEnd&&now.getTime()<resumeRegular?weekendDay:Object.keys(state.days).filter(day=>day!==testDay||now.getTime()<weekendStart).sort().at(-1));
+  const time=now.getTime();
+  const currentDay=cardBattleDay(now);
+  const latestSavedDay=Object.keys(state.days).filter(day=>day!==testDay||time<weekendStart).sort().at(-1);
+  // Keep the completed test visible during the gap before regular collection resumes.
+  const day=time>=weekendEnd&&time<resumeRegular?weekendDay:
+   currentDay&&(state.days[currentDay]||currentDay===weekendDay)?currentDay:latestSavedDay;
   const saved=state.days[day]??(day===weekendDay?{battles:{},players:0,rosterSize:0,updatedAt:null}:null);
   const stats=saved?summarizeWarCards((day===testDay||day===weekendDay)?{...saved,battles:battlesInDay(saved.battles,day)}:saved,state.catalog):null;
   return {day,running,stats,window:day===weekendDay?{start:new Date(weekendStart).toISOString(),end:new Date(weekendEnd).toISOString(),limit:400}:null};
